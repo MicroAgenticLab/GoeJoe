@@ -1,0 +1,40 @@
+{
+  "city": "Austin",
+  "release": "2026-11-18.0",
+  "extracted": "2026-12-15",
+  "bounds": [
+    -97.784,
+    30.234,
+    -97.691,
+    30.319
+  ],
+  "bufferKm": 8.2,
+  "counts": {
+    "addresses": 51258,
+    "places": 71782,
+    "buildings": 261138,
+    "roadSegments": 71025,
+    "categories": 1450
+  },
+  "missing": {
+    "status": 16678,
+    "phone": 11667,
+    "website": 13113,
+    "socials": 37014,
+    "category": 2559,
+    "basic": 2559
+  },
+  "duplicates": 0,
+  "assets": {
+    "places": "places.545c611b5bdc.json.gz",
+    "categories": "categories.0f6e42ccec64.json.gz",
+    "buildings": "buildings.0878a0729ba4.json.gz",
+    "roads": "roads.28d96ec5db14.json.gz",
+    "major": "major.5258c80e49da.json.gz",
+    "infrastructure": "infrastructure.e13aa11ae632.json.gz",
+    "context": "context.4d46915c3000.json.gz",
+    "boundaries": "boundaries.be960a32171e.json.gz",
+    "exclusions": "exclusions.bbfce2cb97ea.json.gz",
+    "addresses": "addresses.ef56d40960c0.json.gz"
+  }
+}

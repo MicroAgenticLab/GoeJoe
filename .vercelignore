@@ -1,0 +1,13 @@
+.git/
+.venv/
+.cache/
+.next/
+node_modules/
+.vercel/
+.env*
+!.env.example
+docs/screenshots/
+test-results/
+playwright-report/
+*.tsbuildinfo
+__pycache__/

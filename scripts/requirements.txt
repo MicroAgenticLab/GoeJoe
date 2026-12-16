@@ -1,0 +1,10 @@
+certifi==2026.11.20
+charset-normalizer==3.5.3
+duckdb==2.0.1
+h3==4.5.1
+idna==3.22
+numpy==2.5.5
+pyproj==3.8.0
+requests==2.34.2
+shapely==2.2.0
+urllib3==2.8.1
