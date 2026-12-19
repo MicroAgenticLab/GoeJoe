@@ -98,6 +98,7 @@ export interface Payload {
   eligible: number;
 }
 export interface Saved extends AnalysisLocation {
+  city?: string;
   id: string;
   note: string;
   category: string;

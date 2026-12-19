@@ -1,0 +1,11 @@
+{
+  "version": "food-service-1",
+  "compatibleSubtypes": ["commercial"],
+  "compatibleClasses": ["commercial", "retail", "supermarket"],
+  "foodServiceTags": ["restaurant", "bakery", "coffee_shop", "cafe"],
+  "unclassifiedMinimumDistinctFoodOperators": 2,
+  "checks": {
+    "coffee_shop": ["Confirm customer access and the intended seating layout", "Verify potable water, drainage and electrical service for espresso equipment"],
+    "bakery": ["Verify oven capacity, electrical or gas supply and ventilation", "Confirm food-safe preparation, storage and delivery access"]
+  }
+}

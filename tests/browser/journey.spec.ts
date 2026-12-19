@@ -8,7 +8,7 @@ test("an entrepreneur explores, compares, saves and exports a site", async ({
   await expect(
     page.getByRole("heading", { name: "Location explorer" }),
   ).toBeVisible();
-  await page.getByLabel("Study area", { exact: true }).selectOption("Austin");
+  await expect(page.getByLabel("Choose city")).toContainText("Austin");
   await page
     .getByLabel("Business type", { exact: true })
     .selectOption("coffee_shop");
@@ -42,7 +42,7 @@ test("an entrepreneur explores, compares, saves and exports a site", async ({
   };
   await expect(async () => {
     await canvas.click({ position });
-    await expect(page.locator(".summary h2")).toContainText(chosen.name, {
+    await expect(page.locator(".overview h2")).toContainText(chosen.name, {
       timeout: 1500,
     });
   }).toPass({ timeout: 10000 });
@@ -64,8 +64,8 @@ test("an entrepreneur explores, compares, saves and exports a site", async ({
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.locator(".rankings")).toHaveAttribute("aria-busy", "false");
   await page
-    .locator(".summary")
-    .getByRole("button", { name: "Compare", exact: true })
+    .locator(".station-toolbar")
+    .getByRole("button", { name: "Compare location", exact: true })
     .click();
   await page
     .locator("nav")
@@ -75,12 +75,13 @@ test("an entrepreneur explores, compares, saves and exports a site", async ({
   await expect(page.locator("dialog thead th")).toHaveCount(3);
   await page.getByLabel("Close dialog").click();
   await page
-    .locator(".summary")
-    .getByRole("button", { name: "Save", exact: true })
+    .locator(".station-toolbar")
+    .getByRole("button", { name: "Save location", exact: true })
     .click();
   await page.getByLabel("Location name").fill("First site visit");
   await page.getByLabel("Notes").fill("Review streets on foot");
   await page
+    .getByRole("dialog")
     .getByRole("button", { name: "Save location", exact: true })
     .click();
   await expect(page.getByText("Review streets on foot")).toBeVisible();
@@ -132,4 +133,132 @@ test("map layers, local search, drawn areas and mobile controls", async ({
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+});
+test("switches real cities, restores shared settings and expands the map", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(
+    "/?city=round-rock&category=bakery&radius=0.5&weights=40,20,20,10,10",
+  );
+  await expect(page.getByLabel("Choose city")).toContainText("Round Rock");
+  await expect(page.getByLabel("Business type")).toHaveValue("bakery");
+  await page.getByLabel("Choose city").click();
+  await page.getByLabel("Search city or state").fill("Miami");
+  await expect(
+    page.getByRole("button", { name: /Miami, FL/ }).first(),
+  ).toBeEnabled();
+  await page.getByLabel("Search city or state").fill("Georgetown");
+  await page.getByRole("button", { name: /Georgetown, TX/ }).click();
+  await expect(page.getByLabel("Choose city")).toContainText("Georgetown");
+  await expect(page.locator(".rank").first()).toBeVisible();
+  await expect(page.getByLabel("Business type")).toHaveValue("bakery");
+  await page.locator(".rank").first().click();
+  await expect(page.locator(".rankings")).toHaveAttribute("aria-busy", "false");
+  await page.getByLabel("Share workspace").click();
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  expect(url).toContain("point=");
+  await page.goto(url);
+  await expect(page.getByLabel("Choose city")).toContainText("Georgetown");
+  const before = await page.locator(".map-panel").boundingBox();
+  await page.getByLabel("Toggle controls").click();
+  await page.getByLabel("Toggle results").click();
+  const after = await page.locator(".map-panel").boundingBox();
+  expect(after!.width).toBeGreaterThan(before!.width + 200);
+  await page.getByLabel("Fullscreen map", { exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Location explorer" }),
+  ).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("heading", { name: "Location explorer" }),
+  ).toBeVisible();
+  const stale = new URL(url);
+  stale.searchParams.set("release", "old-release");
+  await page.goto(stale.href);
+  await expect(page.getByText(/Confirm before recalculating/)).toBeVisible();
+  await page.getByRole("button", { name: /Use release/ }).click();
+  await expect(page.locator(".overview")).toBeVisible();
+});
+
+test("discovers a business, inspects its building and financial evidence and exports its report", async ({
+  page,
+}) => {
+  await page.goto("/discover");
+  await page
+    .getByRole("button", { name: "Discover opportunities", exact: true })
+    .last()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Why this opportunity?" }),
+  ).toBeVisible();
+  await page.getByText(/Neighborhood Twins \(/).click();
+  await page.getByRole("button", { name: "Buildings", exact: true }).click();
+  await page.getByLabel("Inspect a structure").selectOption({ index: 1 });
+  await expect(page.getByText(/Overture ID/)).toBeVisible();
+  await page.getByRole("button", { name: "Costs", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Startup capital" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Austin");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Report & exports" }).click();
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: "JSON", exact: true }).click();
+  expect((await file).suggestedFilename()).toContain("opportunity.json");
+  await page.emulateMedia({ media: "print" });
+  await expect(
+    page.getByText("GeoJeo Business Opportunity Intelligence Report", {
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("workspace navigation keeps the city and theme on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?city=round-rock");
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  await page.getByRole("button", { name: "Toggle theme" }).click();
+  await nav.getByRole("button", { name: "Discover Opportunities" }).click();
+  await expect(page.getByLabel("Choose city")).toContainText("Round Rock");
+  await expect(
+    page.getByRole("button", { name: "Toggle theme" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  for (const button of await nav.getByRole("button").all()) {
+    await expect(button).toBeInViewport();
+  }
+  await nav.getByRole("button", { name: "Explore", exact: true }).click();
+  await expect(page.getByLabel("Choose city")).toContainText("Round Rock");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("selects and detects a US city outside the detailed study areas", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ longitude: -80.1918, latitude: 25.7617 });
+  await page.goto("/");
+  await page.getByLabel("Choose city").click();
+  await page.getByRole("button", { name: "Detect my city" }).click();
+  await expect(page.getByRole("heading", { name: "Miami, FL" })).toBeVisible();
+  await expect(page.getByText(/Miami-Dade County · 2023/)).toBeVisible();
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Discover Opportunities" })
+    .click();
+  await expect(page).toHaveURL(/discover\?city=miami/);
+  await page.getByLabel("Choose city").click();
+  await page.getByLabel("Search city or state").fill("Portland Maine");
+  await page
+    .getByRole("button", { name: /Portland, ME/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Portland, ME" }),
+  ).toBeVisible();
 });

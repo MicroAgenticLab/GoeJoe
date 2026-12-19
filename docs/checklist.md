@@ -1,10 +1,8 @@
-# Implementation checklist
+# Release checks
 
-- [x] Inspect repository, review Overture documentation, pin the release and establish the application architecture.
-- [x] Extract and validate the six regional Overture themes, publish compressed data and document coverage.
-- [x] Render a self-hosted interactive map, inspect businesses and search places and addresses.
-- [x] Index places, road edges and infrastructure aggregates. Calculate circular spatial indicators.
-- [x] Rank eligible H3 cells, enforce separation and expose weights, percentiles and limitations.
-- [x] Implement local saves, comparison, score explanations, printable reports and CSV export.
-- [x] Build the production application and exercise desktop and mobile workflows in Chromium.
-- [x] Verify public hosting, real point analysis, both hosted browser journeys and printable report output. Record the temporary preview expiry and account-ownership handoff.
+- Install and build from the Git repository using the commands in the README.
+- Run Vitest, lint, Python extraction tests and the six Playwright journeys.
+- Test nationwide city search, geographic detection, explicit state selection and the manual alternative when permission is denied.
+- Verify Overture city counts and separate Census county context on the live Miami page.
+- Verify Austin peer evidence, building selection, financial worksheet, saves, comparison and exports.
+- Confirm the production URL and reviewer walkthrough in the README.

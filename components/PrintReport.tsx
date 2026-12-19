@@ -18,9 +18,9 @@ export default function PrintReport({
 }) {
   return (
     <article className="print-report">
-      <h1>GeoIntel location analysis</h1>
+      <h1>GeoJeo location analysis</h1>
       <p>
-        {category} · Central Austin, Texas · {radius} mi radius
+        {category} · {meta.city} · {radius} mi radius
       </p>
       <p>
         Prepared {date.slice(0, 10)} · Overture release {meta.release} ·
@@ -116,7 +116,9 @@ export default function PrintReport({
       </p>
       <p>
         © Overture Maps Foundation and its source contributors. © OpenStreetMap
-        contributors. Neighborhood planning areas from the City of Austin.
+        contributors.{" "}
+        {meta.city === "Austin" &&
+          "Neighborhood planning areas from the City of Austin."}
         Source licenses at docs.overturemaps.org/attribution/.
       </p>
     </article>

@@ -1,0 +1,41 @@
+{
+  "city": "Georgetown",
+  "release": "2026-11-18.0",
+  "extracted": "2026-12-16",
+  "bounds": [
+    -97.7,
+    30.609,
+    -97.651,
+    30.664
+  ],
+  "bufferKm": 8.2,
+  "counts": {
+    "addresses": 16374,
+    "places": 8518,
+    "buildings": 99834,
+    "roadSegments": 31230,
+    "categories": 899
+  },
+  "missing": {
+    "category": 327,
+    "basic": 327,
+    "socials": 3689,
+    "status": 2223,
+    "phone": 922,
+    "website": 1357
+  },
+  "duplicates": 0,
+  "rejected": 0,
+  "assets": {
+    "places": "places.0f14102d5bc7.json.gz",
+    "categories": "categories.70fd8a532b3b.json.gz",
+    "buildings": "buildings.d6971f299227.json.gz",
+    "roads": "roads.252005ad315b.json.gz",
+    "major": "major.f9b79d459383.json.gz",
+    "infrastructure": "infrastructure.f59db00166aa.json.gz",
+    "context": "context.40fd24447fa1.json.gz",
+    "boundaries": "boundaries.cfb1c2037f73.json.gz",
+    "exclusions": "exclusions.591872b0cb6d.json.gz",
+    "addresses": "addresses.d9aed253e2a3.json.gz"
+  }
+}

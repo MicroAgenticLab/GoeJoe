@@ -4,21 +4,47 @@ import argparse, collections, datetime, gzip, hashlib, json, math, tempfile
 from pathlib import Path
 import h3
 from shapely import from_wkb, set_precision, to_geojson, make_valid
-from shapely.geometry import box
+from shapely.geometry import box, shape
 from shapely.ops import unary_union
 from source import scan, connect, get, CATALOG
 from validate_data import validate
 from normalize_places import normalize
 
-REGION = json.loads(Path("config/region.json").read_text())
+catalog = {c["id"]: c for c in json.loads(Path("config/cities.json").read_text())}
 parser = argparse.ArgumentParser()
-parser.add_argument("--city", default=REGION["city"])
-parser.add_argument("--bounds", type=float, nargs=4, default=REGION["bounds"])
+parser.add_argument("--city-id", choices=catalog, default="austin")
 parser.add_argument(
-    "--release", default=REGION["release"], help="Pinned release or latest"
+    "--city", help="Override the display name for a separate extraction"
 )
-parser.add_argument("--output", type=Path, default=Path("public/data"))
+parser.add_argument("--bounds", type=float, nargs=4)
+parser.add_argument(
+    "--boundary",
+    type=Path,
+    help="Optional GeoJSON Polygon or MultiPolygon geometry or feature",
+)
+parser.add_argument("--buffer-km", type=float)
+parser.add_argument("--release", help="Pinned release or latest")
+parser.add_argument("--output", type=Path)
 args = parser.parse_args()
+region = catalog[args.city_id]
+args.city = args.city or region["name"]
+args.bounds = args.bounds or region["bounds"]
+args.release = args.release or region["release"]
+args.output = args.output or Path("public/data") / region["directory"]
+buffer_km = region["bufferKm"] if args.buffer_km is None else args.buffer_km
+if buffer_km < 8.05:
+    parser.error("The buffer must cover the 5-mile analysis radius")
+boundary = None
+if args.boundary:
+    document = json.loads(args.boundary.read_text())
+    boundary = shape(document.get("geometry", document))
+    if (
+        boundary.geom_type not in ("Polygon", "MultiPolygon")
+        or not boundary.is_valid
+        or boundary.is_empty
+    ):
+        parser.error("Invalid administrative boundary")
+    args.bounds = list(boundary.bounds)
 release = (
     get(f"{CATALOG}/catalog.json")["latest"]
     if args.release == "latest"
@@ -27,8 +53,8 @@ release = (
 w, s, e, n = args.bounds
 if not (-179 < w < e < 179 and -80 < s < n < 80):
     raise ValueError("Invalid study extent")
-dx = REGION["bufferKm"] / (110 * math.cos(math.radians(max(abs(s), abs(n)) + 0.1)))
-dy = REGION["bufferKm"] / 110
+dx = buffer_km / (110 * math.cos(math.radians(max(abs(s), abs(n)) + 0.1)))
+dy = buffer_km / 110
 bounds = [w - dx, s - dy, e + dx, n + dy]
 study = box(w, s, e, n)
 display = box(w - 0.027, s - 0.024, e + 0.027, n + 0.024)
@@ -163,6 +189,9 @@ for theme, kind, condition in [
             excluded.append(geom)
 write("context", fc(context))
 write("boundaries", fc(areas))
+if boundary is not None:
+    excluded.append(study.difference(boundary))
+    write("administrative", feature(boundary, name=args.city))
 mask = unary_union(excluded)
 write("exclusions", feature(mask))
 addressrows = read(
@@ -200,7 +229,7 @@ manifest = dict(
     release=release,
     extracted=datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
     bounds=args.bounds,
-    bufferKm=REGION["bufferKm"],
+    bufferKm=buffer_km,
     counts=counts,
     missing=missing,
     duplicates=duplicates,

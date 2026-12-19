@@ -1,8 +1,8 @@
-GeoIntel regional data snapshot
-Overture Maps Foundation, 2026-11-18.0, accessed 2026-12-15.
+GeoJeo regional data snapshot
+Overture Maps Foundation, 2026-11-18.0, accessed 2026-12-15 (Austin) and 2026-12-16 (Round Rock and Georgetown).
 https://docs.overturemaps.org/attribution/
 
-Places were filtered by geographic extent and normalized for GeoIntel.
+Places were filtered by geographic extent and normalized for GeoJeo.
 Individual records retain their source dataset names. This extract includes
 AllThePlaces (CC0), Foursquare location data (Apache License 2.0), Birdeye,
 BrightQuery, DAC, Microsoft, OpenTravel, PinMeTo, RenderSEO, Uberall and
@@ -21,3 +21,7 @@ City of Austin Open Data, https://data.austintexas.gov/d/inrm-c3ee.
 
 Map glyphs: Noto Sans, SIL Open Font License 1.1, served originally by
 OpenFreeMap. Inter is bundled via Fontsource under the SIL Open Font License.
+
+Nationwide city search, geographic outlines and county employer establishment counts:
+U.S. Census Bureau, 2025 Gazetteer, 2024 Cartographic Boundary Files, 2023 County Business Patterns.
+The national street map uses OpenStreetMap contributor data and tile attribution.

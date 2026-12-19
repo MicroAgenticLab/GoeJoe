@@ -1,0 +1,41 @@
+{
+  "city": "Round Rock",
+  "release": "2026-11-18.0",
+  "extracted": "2026-12-16",
+  "bounds": [
+    -97.708,
+    30.483,
+    -97.652,
+    30.535
+  ],
+  "bufferKm": 8.2,
+  "counts": {
+    "addresses": 22667,
+    "places": 24168,
+    "buildings": 186815,
+    "roadSegments": 44811,
+    "categories": 1181
+  },
+  "missing": {
+    "socials": 11416,
+    "phone": 2806,
+    "website": 3964,
+    "status": 6067,
+    "category": 908,
+    "basic": 908
+  },
+  "duplicates": 0,
+  "rejected": 0,
+  "assets": {
+    "places": "places.029bab74584f.json.gz",
+    "categories": "categories.95c97cb5d12a.json.gz",
+    "buildings": "buildings.7715e8809268.json.gz",
+    "roads": "roads.d7ed2a0df3e3.json.gz",
+    "major": "major.d662d251cdb0.json.gz",
+    "infrastructure": "infrastructure.b541e0ec01fe.json.gz",
+    "context": "context.86fccd596c5f.json.gz",
+    "boundaries": "boundaries.8e6a58625a49.json.gz",
+    "exclusions": "exclusions.a3e1a75a6915.json.gz",
+    "addresses": "addresses.716650a0890d.json.gz"
+  }
+}

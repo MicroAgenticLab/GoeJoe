@@ -3,9 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
 import { cellToBoundary } from "h3-js";
+import catalog from "@/config/cities.json";
 import circle from "@turf/circle";
 import {
   Plus,
+  Scan,
+  Expand,
+  Minimize2,
+  Search,
   Minus,
   LocateFixed,
   Layers3,
@@ -25,6 +30,11 @@ import type {
   AnalysisLocation,
 } from "@/lib/model";
 type Props = {
+  cityId: string;
+  hovered: string | null;
+  full: boolean;
+  toggleFull: () => void;
+  onVisibleArea: (p: XY[]) => void;
   meta: DatasetMetadata;
   data: Payload;
   category: string;
@@ -60,6 +70,8 @@ export default function MapView(props: Props) {
   const [ready, setReady] = useState(false),
     [menu, setMenu] = useState(false),
     [failure, setFailure] = useState(false);
+  const city = catalog.find((c) => c.id === props.cityId)!;
+  const [moved, setMoved] = useState(false);
   const reset = () => {
     const m = map.current;
     if (m) {
@@ -80,11 +92,8 @@ export default function MapView(props: Props) {
     try {
       m = new maplibregl.Map({
         container: container.current,
-        center: [
-          (props.meta.bounds[0] + props.meta.bounds[2]) / 2,
-          (props.meta.bounds[1] + props.meta.bounds[3]) / 2,
-        ],
-        zoom: 12.3,
+        center: city.center as XY,
+        zoom: city.zoom,
         minZoom: 10,
         maxZoom: 18,
         maxBounds: [
@@ -110,6 +119,10 @@ export default function MapView(props: Props) {
       return;
     }
     map.current = m;
+    m.on("dragend", () => setMoved(true));
+    m.on("zoomend", (e) => {
+      if (e.originalEvent) setMoved(true);
+    });
     m.on("idle", () => {
       if (
         container.current &&
@@ -123,10 +136,18 @@ export default function MapView(props: Props) {
     let alive = true;
     m.on("load", async () => {
       try {
-        const areas =
-          props.meta.city === "Austin"
-            ? await fetch("/data/neighborhoods.json").then((r) => r.json())
-            : collection();
+        const areas = city.labels
+          ? await fetch(city.labels).then((r) => r.json())
+          : {
+              features: [
+                { properties: { center: city.center, name: city.name } },
+              ],
+            };
+        const administrative = props.meta.assets.administrative
+          ? await fetch("/api/explore?boundary=1&city=" + props.cityId).then(
+              (r) => r.json(),
+            )
+          : null;
         if (!alive) return;
         const source = (id: string, data = collection()) =>
           m.addSource(id, { type: "geojson", data });
@@ -168,21 +189,22 @@ export default function MapView(props: Props) {
         );
         const b = props.meta.bounds;
         (m.getSource("boundary") as GeoJSONSource).setData(
-          feature(
-            {
-              type: "Polygon",
-              coordinates: [
-                [
-                  [b[0], b[1]],
-                  [b[2], b[1]],
-                  [b[2], b[3]],
-                  [b[0], b[3]],
-                  [b[0], b[1]],
+          administrative ??
+            feature(
+              {
+                type: "Polygon",
+                coordinates: [
+                  [
+                    [b[0], b[1]],
+                    [b[2], b[1]],
+                    [b[2], b[3]],
+                    [b[0], b[3]],
+                    [b[0], b[1]],
+                  ],
                 ],
-              ],
-            },
-            {},
-          ),
+              },
+              {},
+            ),
         );
         m.addLayer({
           id: "land",
@@ -380,12 +402,30 @@ export default function MapView(props: Props) {
             source: id,
             type: "circle",
             paint: {
-              "circle-color": color,
-              "circle-radius": ["case", ["has", "point_count"], 4.5, 3.4],
-              "circle-stroke-width": 1.1,
-              "circle-stroke-color": "#ffffff",
+              "circle-color": id === "partners" ? "#f7fcff" : color,
+              "circle-radius": [
+                "case",
+                [">=", ["coalesce", ["get", "point_count"], 0], 5],
+                8.5,
+                3.8,
+              ],
+              "circle-stroke-width": id === "partners" ? 2 : 1.1,
+              "circle-stroke-color": id === "partners" ? color : "#ffffff",
               "circle-opacity": 0.88,
             },
+          });
+          m.addLayer({
+            id: id + "-counts",
+            source: id,
+            type: "symbol",
+            filter: [">=", ["get", "point_count"], 5],
+            layout: {
+              "text-field": ["to-string", ["get", "point_count_abbreviated"]],
+              "text-size": 8,
+              "text-font": font,
+              "text-allow-overlap": true,
+            },
+            paint: { "text-color": id === "partners" ? "#25647d" : "#152d30" },
           });
         }
         m.addLayer({
@@ -444,8 +484,9 @@ export default function MapView(props: Props) {
           type: "circle",
           paint: {
             "circle-color": "#8753a2",
-            "circle-radius": 7,
-            "circle-stroke-color": "#fff",
+            "circle-radius": 15,
+            "circle-opacity": 0.12,
+            "circle-stroke-color": "#834f9d",
             "circle-stroke-width": 2,
           },
         });
@@ -521,7 +562,9 @@ export default function MapView(props: Props) {
     if (!ready || !map.current?.getLayer("draw-points")) return;
     const m = map.current!;
     const c = new AbortController();
-    fetch("/api/explore?markers=" + props.category, { signal: c.signal })
+    fetch("/api/explore?city=" + props.cityId + "&markers=" + props.category, {
+      signal: c.signal,
+    })
       .then((r) => {
         if (!r.ok) throw Error();
         return r.json();
@@ -561,7 +604,7 @@ export default function MapView(props: Props) {
           );
       });
     return () => c.abort();
-  }, [ready, props.category]);
+  }, [ready, props.category, props.cityId]);
   useEffect(() => {
     if (!ready || !map.current?.getLayer("draw-points")) return;
     const m = map.current!;
@@ -582,7 +625,9 @@ export default function MapView(props: Props) {
     );
     set(
       "ranks",
-      collection(props.data.zones.map((r, i) => pt(r.point, { rank: i + 1 }))),
+      collection(
+        props.data.zones.map((r, i) => pt(r.point, { rank: i + 1, id: r.id })),
+      ),
     );
     set(
       "selected",
@@ -612,10 +657,10 @@ export default function MapView(props: Props) {
     const m = map.current!;
     const groups = {
       opportunity: ["zones-fill", "zones-line"],
-      competitors: ["competitors"],
-      partners: ["partners"],
+      competitors: ["competitors", "competitors-counts"],
+      partners: ["partners", "partners-counts"],
       activity: ["heat"],
-      other: ["other"],
+      other: ["other", "other-counts"],
       buildings: ["footprints"],
       boundaries: ["study-line"],
     };
@@ -635,6 +680,38 @@ export default function MapView(props: Props) {
         duration: 500,
       });
   }, [props.focus, ready]);
+  useEffect(() => {
+    const m = map.current;
+    if (ready && m?.getLayer("rank-halo"))
+      m.setPaintProperty("rank-halo", "circle-radius", [
+        "case",
+        ["==", ["get", "id"], props.hovered ?? ""],
+        26,
+        18,
+      ]);
+  }, [ready, props.hovered]);
+  function fitResults() {
+    const points = props.data.zones.map((z) => z.point);
+    if (!points.length) return;
+    const b = new maplibregl.LngLatBounds(points[0], points[0]);
+    points.forEach((p) => b.extend(p));
+    map.current?.fitBounds(b, { padding: 60, maxZoom: 15, duration: 450 });
+  }
+  function searchArea() {
+    const b = map.current?.getBounds();
+    if (!b) return;
+    const w = b.getWest(),
+      e = b.getEast(),
+      s = b.getSouth(),
+      n = b.getNorth();
+    props.onVisibleArea([
+      [w, s],
+      [e, s],
+      [e, n],
+      [w, n],
+    ]);
+    setMoved(false);
+  }
   return (
     <div
       data-ready={ready}
@@ -647,7 +724,30 @@ export default function MapView(props: Props) {
           layers.
         </div>
       )}
+      {moved && !props.draw && (
+        <button className="area-search" onClick={searchArea}>
+          <Search size={14} />
+          Search this area
+        </button>
+      )}
       <div className="map-tools">
+        <button
+          className="mapbtn"
+          aria-label={props.full ? "Exit fullscreen map" : "Fullscreen map"}
+          title={props.full ? "Exit fullscreen map" : "Fullscreen map"}
+          onClick={props.toggleFull}
+        >
+          {props.full ? <Minimize2 size={16} /> : <Expand size={16} />}
+        </button>
+        <button
+          className="mapbtn"
+          aria-label="Fit ranked opportunities"
+          title="Fit ranked opportunities"
+          disabled={!props.data.zones.length}
+          onClick={fitResults}
+        >
+          <Scan size={16} />
+        </button>
         <button
           className="mapbtn"
           aria-label="Map layers"
@@ -755,14 +855,20 @@ export default function MapView(props: Props) {
           <i className="dot orange" /> Competitor
         </span>
         <span>
-          <i className="dot blue" /> Complementary
+          <i className="dot partner-ring" /> Complementary
         </span>
+        {props.selected && (
+          <span>
+            <i className="dot site-ring" />
+            {props.radius} mi radius
+          </span>
+        )}
       </div>
       <div className="attribution">
         <a href="/licenses/NOTICE.txt" target="_blank" rel="noreferrer">
           © Overture Maps Foundation · © OpenStreetMap contributors
         </a>{" "}
-        · City of Austin
+        {city.supplementalCredit && "· " + city.supplementalCredit}
       </div>
     </div>
   );

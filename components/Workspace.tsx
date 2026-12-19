@@ -1,14 +1,20 @@
 "use client";
+import WorkspaceHeader, { useWorkspaceTheme } from "./WorkspaceHeader";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+} from "react";
 import {
   Map as MapIcon,
   Compass,
   GitCompareArrows,
   Bookmark,
   Database,
-  Sun,
-  Moon,
   ChevronDown,
   ChevronRight,
   MapPin,
@@ -60,6 +66,16 @@ import { downloadReport, reportRows, limitation } from "@/lib/report";
 import { readSaved, writeSaved } from "@/lib/saved";
 import { Dialog } from "./Dialog";
 import PrintReport from "./PrintReport";
+import { usePanels } from "./usePanels";
+import { workspaceLink, type Preferences } from "@/lib/workspace-link";
+import {
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Maximize2,
+  Share2,
+} from "lucide-react";
 import { Summary, Details } from "./Analysis";
 const MapView = dynamic(() => import("./MapView"), {
   ssr: false,
@@ -95,22 +111,41 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
 export default function Workspace({
   meta,
   initial,
+  cityId,
+  picker,
+  onCity,
+  options,
+  prefs,
+  initialPoint,
 }: {
+  cityId: string;
+  picker: (p: Preferences) => ReactNode;
+  onCity: (id: string, p: Preferences, point?: XY, release?: string) => void;
+  options: string[];
+  prefs: Preferences;
+  initialPoint: XY | null;
   meta: DatasetMetadata;
   initial: Payload;
 }) {
-  const [category, setCategory] = useState("coffee_shop"),
-    [radius, setRadius] = useState(1),
-    [weights, setWeights] = useState(defaults),
+  const router = useRouter();
+  const { dark, toggleTheme } = useWorkspaceTheme();
+  const [category, setCategory] = useState(prefs.category),
+    [radius, setRadius] = useState(prefs.radius),
+    [weights, setWeights] = useState(prefs.weights),
     [data, setData] = useState(initial);
-  const [point, setPoint] = useState<AnalysisLocation | null>(null),
-    [focus, setFocus] = useState<AnalysisLocation | null>(null),
+  const [point, setPoint] = useState<AnalysisLocation | null>(
+      initialPoint
+        ? { point: initialPoint, name: "" }
+        : (initial.zones[0] ?? null),
+    ),
+    [focus, setFocus] = useState<AnalysisLocation | null>(
+      initialPoint ? { point: initialPoint, name: "" } : null,
+    ),
     [compare, setCompare] = useState<AnalysisLocation[]>([]),
     [saved, setSaved] = useState<Saved[]>([]);
   const [modal, setModal] = useState<Modal>(null),
     [name, setName] = useState(""),
     [note, setNote] = useState(""),
-    [dark, setDark] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [query, setQuery] = useState(""),
@@ -122,38 +157,107 @@ export default function Workspace({
     [polygon, setPolygon] = useState<XY[]>([]),
     [area, setArea] = useState<XY[]>([]),
     [mobileControls, setMobileControls] = useState(false),
-    [cardList, setCardList] = useState(true);
+    [cardList, setCardList] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
   const [editId, setEditId] = useState<string | null>(null),
     [revision, refresh] = useState(0);
   const businessRequest = useRef(0);
-  const selected = (point ? data.selected[0] : data.zones[0]) ?? null;
-  const comparison = data.selected.slice(point ? 1 : 0);
-  const initialSkip = useRef(true);
+  const { layout, set: setLayout, full, setFull, drag, resize } = usePanels();
+  const [sort, setSort] = useState("score"),
+    [hover, setHover] = useState<string | null>(null);
+  const queryKey = JSON.stringify([category, radius, weights, area]);
+  const [resultKey, setResultKey] = useState(queryKey);
+  const valid = resultKey === queryKey && !analysisError;
+  const exact = point
+    ? data.selected.find((r) => distance(r.point, point.point) < 0.00001)
+    : null;
+  const selected =
+    valid && point
+      ? (exact ??
+        data.zones.find((r) => distance(r.point, point.point) < 0.00001) ??
+        null)
+      : null;
+  const comparison = valid
+    ? compare.flatMap(
+        (c) =>
+          data.selected.find((r) => distance(c.point, r.point) < 0.00001) ?? [],
+      )
+    : [];
+  const ranked = valid
+    ? [...data.zones].sort((a, b) =>
+        sort === "competition"
+          ? a.metrics.competitors - b.metrics.competitors
+          : sort === "partners"
+            ? b.metrics.partners - a.metrics.partners
+            : sort === "activity"
+              ? b.metrics.total - a.metrics.total
+              : 0,
+      )
+    : [];
+  const endpoint = "/api/explore?city=" + cityId;
+  const settings = { category, radius, weights };
+  function paneToggle(side: "left" | "right") {
+    if (window.matchMedia("(max-width:960px)").matches) {
+      if (side === "left") {
+        setMobileControls(!mobileControls);
+        setCardList(false);
+      } else {
+        setCardList(!cardList);
+        setMobileControls(false);
+      }
+    } else setLayout((v) => ({ ...v, [side]: !v[side] }));
+  }
+  function splitter(side: "left" | "right") {
+    return (
+      <div
+        className={"splitter " + side}
+        role="separator"
+        aria-label={"Resize " + side + " panel"}
+        aria-orientation="vertical"
+        aria-valuenow={layout[side === "left" ? "leftWidth" : "rightWidth"]}
+        tabIndex={0}
+        onPointerDown={(e) => drag(e, side)}
+        onKeyDown={(e) => {
+          if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+            e.preventDefault();
+            resize(
+              side,
+              layout[side === "left" ? "leftWidth" : "rightWidth"] +
+                (e.key === "ArrowRight" ? 12 : -12) *
+                  (side === "left" ? 1 : -1),
+            );
+          }
+        }}
+      />
+    );
+  }
+  async function share() {
+    const url =
+      location.origin +
+      workspaceLink(cityId, settings, meta.release, selected?.point);
+    try {
+      await navigator.clipboard.writeText(url);
+      setMessage("Workspace link copied.");
+    } catch {
+      window.prompt("Copy workspace link", url);
+    }
+  }
   useEffect(() => {
     try {
       setSaved(readSaved());
-      setDark(localStorage.getItem("geointel:theme") === "dark");
     } catch {
       setMessage("Saved locations could not be read in this browser.");
     }
   }, []);
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-  }, [dark]);
-  useEffect(() => {
     if (!draw) setArea(polygon);
   }, [polygon, draw]);
   useEffect(() => {
-    if (initialSkip.current) {
-      initialSkip.current = false;
-      return;
-    }
     const c = new AbortController();
     setBusy(true);
     setAnalysisError("");
     const t = setTimeout(() => {
-      json<Payload>("/api/explore", {
+      json<Payload>(endpoint, {
         method: "POST",
         signal: c.signal,
         headers: { "Content-Type": "application/json" },
@@ -166,7 +270,10 @@ export default function Workspace({
         }),
       })
         .then((v) => {
-          if (!c.signal.aborted) setData(v);
+          if (!c.signal.aborted) {
+            setData(v);
+            setResultKey(queryKey);
+          }
         })
         .catch((e) => {
           if (!c.signal.aborted) setAnalysisError(e.message);
@@ -179,7 +286,17 @@ export default function Workspace({
       clearTimeout(t);
       c.abort();
     };
-  }, [category, radius, weights, point, compare, area, revision]);
+  }, [
+    category,
+    radius,
+    weights,
+    point,
+    compare,
+    area,
+    revision,
+    endpoint,
+    queryKey,
+  ]);
   useEffect(() => {
     if (!message) return;
     const t = setTimeout(() => setMessage(""), 6500);
@@ -195,7 +312,7 @@ export default function Workspace({
     setSearching(true);
     const t = setTimeout(
       () =>
-        json<Place[]>("/api/explore?search=" + encodeURIComponent(query), {
+        json<Place[]>(endpoint + "&search=" + encodeURIComponent(query), {
           signal: c.signal,
         })
           .then((v) => {
@@ -214,22 +331,58 @@ export default function Workspace({
       c.abort();
       clearTimeout(t);
     };
-  }, [query]);
+  }, [query, endpoint]);
+  async function openDetectedCity(coords: XY) {
+    try {
+      const response = await fetch("/api/cities", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(coords),
+      });
+      if (!response.ok) throw Error();
+      const match = await response.json();
+      if (!match?.city) {
+        setMessage("No nearby U.S. city found. Use Choose city to search.");
+        return;
+      }
+      if (
+        !match.exact &&
+        !window.confirm(
+          "Open nearby " + match.city.name + ", " + match.city.state + "?",
+        )
+      )
+        return;
+      router.push(
+        "/?coverage=county&city=" + encodeURIComponent(match.city.id),
+      );
+    } catch {
+      setMessage("City detection is unavailable. Search by city or state.");
+    }
+  }
   function select(coords: XY, label = "", fly = true) {
     if (!withinBounds(coords, meta.bounds)) {
-      setMessage("Choose a point inside the Central Austin study area.");
+      if (label === "My location") {
+        void openDetectedCity(coords);
+        return;
+      }
+      setMessage("Choose a point inside the " + meta.city + " study area.");
       setLayers((v) => ({ ...v, boundaries: true }));
       return;
     }
     const loc = { point: coords, name: label };
     setPoint(loc);
+    const zone = data.zones.find((z) => distance(z.point, coords) < 0.00001);
+    if (zone)
+      document
+        .getElementById("rank-" + zone.id)
+        ?.scrollIntoView({ block: "nearest" });
     if (fly) setFocus(loc);
     setQuery("");
   }
   async function inspect(id: string) {
     const ticket = ++businessRequest.current;
     try {
-      const p = await json<Place>("/api/explore?id=" + encodeURIComponent(id));
+      const p = await json<Place>(endpoint + "&id=" + encodeURIComponent(id));
       if (ticket === businessRequest.current) {
         setBusiness(p);
         setModal("business");
@@ -269,6 +422,10 @@ export default function Workspace({
     setModal("save");
   }
   function openSaved(item: Saved) {
+    if ((item.city ?? "austin") !== cityId || item.release !== meta.release) {
+      onCity(item.city ?? "austin", item, item.point, item.release);
+      return;
+    }
     setCategory(item.category);
     setRadius(item.radius);
     setWeights(item.weights);
@@ -276,12 +433,6 @@ export default function Workspace({
     setModal(null);
     if (item.release !== meta.release)
       setMessage("Recalculated with the current dataset release.");
-  }
-  function changeTheme() {
-    setDark(!dark);
-    try {
-      localStorage.setItem("geointel:theme", dark ? "light" : "dark");
-    } catch {}
   }
   function detail() {
     if (!selected) return;
@@ -304,102 +455,149 @@ export default function Workspace({
           meta,
         )
       : [];
-  const nav = [
-    { label: "Explore", key: null, icon: Compass },
-    { label: "Compare", key: "compare" as const, icon: GitCompareArrows },
-    { label: "Saved locations", key: "saved" as const, icon: Bookmark },
-    { label: "About the data", key: "about" as const, icon: Database },
-  ];
   return (
     <>
-      <div className="app-shell">
-        <header>
-          <div className="brand">
-            <span className="brand-icon">
-              <Layers3 size={23} strokeWidth={2.2} />
-            </span>
-            Geo<span>Intel</span>
-          </div>
-          <nav>
-            {nav.map(({ label, key, icon: Icon }) => (
-              <button
-                key={label}
-                className={
-                  key === modal ||
-                  (!["compare", "saved", "about"].includes(modal ?? "") &&
-                    key === null)
-                    ? "active"
-                    : ""
-                }
-                onClick={() => setModal(key)}
-              >
-                <Icon size={16} />
-                <span>{label}</span>
-                {key === "compare" && compare.length > 0 && (
-                  <b>{compare.length}</b>
-                )}
-              </button>
-            ))}
-          </nav>
-          <div className="head-right">
-            <span className="system">
-              <i />
-              Austin workspace
-            </span>
-            <button
-              className="theme"
-              aria-label="Toggle theme"
-              onClick={changeTheme}
-            >
-              {dark ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
-          </div>
-        </header>
+      <div
+        className={"app-shell station " + (full ? "fullmap" : "")}
+        style={
+          {
+            "--left": (layout.left ? layout.leftWidth : 44) + "px",
+            "--right": (layout.right ? layout.rightWidth : 44) + "px",
+          } as CSSProperties
+        }
+      >
+        <WorkspaceHeader
+          city={meta.city}
+          dark={dark}
+          toggleTheme={toggleTheme}
+          compareCount={compare.length}
+          active={
+            modal === "saved" || modal === "compare" || modal === "about"
+              ? modal
+              : "explore"
+          }
+          onNavigate={(key) =>
+            key === "discover"
+              ? router.push("/discover?city=" + cityId)
+              : setModal(key === "explore" ? null : key)
+          }
+        />
         <main>
-          <div className="page-head">
-            <div>
-              <div className="breadcrumb">
-                <Compass size={13} /> Workspace <ChevronRight size={12} />{" "}
-                <b>Explore</b>
-              </div>
+          <div className="station-toolbar">
+            <div className="toolbar-title">
+              <Compass size={19} />
               <h1>Location explorer</h1>
-              <p>Find the right place for your next business.</p>
+              {picker(settings)}
             </div>
             <div className="actions">
               <button
-                className="outline export"
-                disabled={!selected || busy || !!analysisError}
+                className="outline"
+                aria-label="Save location"
+                disabled={!selected || busy}
+                onClick={() => selected && saveForm(selected)}
+              >
+                <Bookmark size={15} />
+                <span>Save</span>
+              </button>
+              <button
+                className="outline"
+                aria-label="Compare location"
+                disabled={!selected || busy}
+                onClick={() => selected && addCompare(selected)}
+              >
+                <GitCompareArrows size={16} />
+                <span>Compare</span>
+              </button>
+              <button
+                className="outline"
+                aria-label="Share workspace"
+                onClick={share}
+              >
+                <Share2 size={15} />
+                <span>Share</span>
+              </button>
+              <button
+                className="outline"
+                aria-label="Export report"
+                disabled={!selected || busy}
                 onClick={() => setModal("export")}
               >
-                <ArrowDownToLine size={16} /> Export report
+                <ArrowDownToLine size={16} />
+                <span>Export report</span>
               </button>
             </div>
           </div>
+          <section className={"overview " + (!layout.overview ? "folded" : "")}>
+            <div className="overview-top">
+              <div>
+                <button
+                  aria-label="Toggle location overview"
+                  aria-expanded={layout.overview}
+                  onClick={() =>
+                    setLayout((l) => ({ ...l, overview: !l.overview }))
+                  }
+                >
+                  <ChevronDown size={15} />
+                </button>
+                <span>Location overview</span>
+                <h2>
+                  {selected?.name ??
+                    (point ? "Analyzing location…" : "Select a location")}
+                </h2>
+                <small>
+                  {categories[category].label} · {radius} mi
+                </small>
+              </div>
+              <button
+                className="outline"
+                disabled={!selected || busy}
+                onClick={detail}
+              >
+                View analysis <ArrowUpRight size={13} />
+              </button>
+            </div>
+            {layout.overview &&
+              (selected ? (
+                <Summary r={selected} />
+              ) : (
+                <p className="overview-empty">
+                  {point
+                    ? "Calculating the geographic indicators…"
+                    : "Choose a ranked opportunity or click the map to inspect its indicators."}
+                </p>
+              ))}
+          </section>
+          {analysisError && (
+            <div role="alert" className="notice">
+              {analysisError}
+              <button onClick={() => refresh((v) => v + 1)}>Retry</button>
+            </div>
+          )}
           <div className="workspace">
-            <aside className={"controls " + (mobileControls ? "expanded" : "")}>
+            <aside
+              className={
+                "controls " +
+                (!layout.left ? "rail " : "") +
+                (mobileControls ? "expanded" : "")
+              }
+            >
+              {splitter("left")}
               <div className="panel-title">
                 <SlidersHorizontal size={17} />
                 <h2>Analysis controls</h2>
                 <button
                   className="mobile-fold"
                   aria-label="Toggle controls"
-                  onClick={() => setMobileControls(!mobileControls)}
+                  onClick={() => paneToggle("left")}
                 >
-                  <ChevronDown size={17} />
+                  {layout.left ? (
+                    <PanelLeftClose size={17} />
+                  ) : (
+                    <PanelLeftOpen size={17} />
+                  )}
                 </button>
               </div>
               <div className="controls-body">
-                <label className="fieldlabel" htmlFor="region">
-                  Study area
-                </label>
-                <div className="selectbox">
-                  <MapPin size={16} />
-                  <select id="region" defaultValue="Austin">
-                    <option>Austin</option>
-                  </select>
-                  <ChevronDown size={14} />
-                </div>
-                <span className="helper">Central Austin, Texas</span>
                 <label className="fieldlabel" htmlFor="business">
                   Business type
                 </label>
@@ -410,11 +608,13 @@ export default function Workspace({
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                   >
-                    {Object.entries(categories).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v.label}
-                      </option>
-                    ))}
+                    {Object.entries(categories)
+                      .filter(([k]) => options.includes(k))
+                      .map(([k, v]) => (
+                        <option key={k} value={k}>
+                          {v.label}
+                        </option>
+                      ))}
                   </select>
                   <ChevronDown size={14} />
                 </div>
@@ -454,13 +654,6 @@ export default function Workspace({
                 >
                   <ScanSearch size={17} /> Find opportunities
                 </button>
-                <button
-                  className="outline analyze"
-                  disabled={!selected || busy || !!analysisError}
-                  onClick={detail}
-                >
-                  <LocateFixed size={16} /> Analyze this location
-                </button>
                 <div className="source-box">
                   <div className="source-title">
                     <Database size={15} /> Data source
@@ -473,15 +666,6 @@ export default function Workspace({
               </div>
             </aside>
             <section className="map-panel">
-              <div className="map-heading">
-                <div>
-                  <MapIcon size={17} />
-                  <h2>Market map</h2>
-                </div>
-                <span>
-                  <i className="dot green" /> Austin, TX
-                </span>
-              </div>
               <div className="mapwrap">
                 <div className="searchwrap">
                   <Search size={16} />
@@ -536,8 +720,27 @@ export default function Workspace({
                   )}
                 </div>
                 <MapView
+                  cityId={cityId}
+                  hovered={hover}
+                  full={full}
+                  toggleFull={() => setFull(!full)}
+                  onVisibleArea={(v) => {
+                    setDraw(false);
+                    setPolygon(v);
+                    setPoint(null);
+                  }}
                   meta={meta}
-                  data={data}
+                  data={
+                    valid
+                      ? data
+                      : {
+                          zones: [],
+                          selected: [],
+                          cells: [],
+                          eligible: 0,
+                          nearby: [],
+                        }
+                  }
                   category={category}
                   radius={radius}
                   selected={point}
@@ -555,7 +758,14 @@ export default function Workspace({
                 />
               </div>
             </section>
-            <aside className={"results " + (cardList ? "open" : "")}>
+            <aside
+              className={
+                "results " +
+                (!layout.right ? "rail " : "") +
+                (cardList ? "open" : "")
+              }
+            >
+              {splitter("right")}
               <div className="panel-title">
                 <Target size={17} />
                 <h2>Ranked opportunities</h2>
@@ -563,25 +773,48 @@ export default function Workspace({
                 <button
                   className="mobile-fold"
                   aria-label="Toggle results"
-                  onClick={() => setCardList(!cardList)}
+                  onClick={() => paneToggle("right")}
                 >
-                  <ChevronDown size={16} />
+                  {layout.right ? (
+                    <PanelRightClose size={16} />
+                  ) : (
+                    <PanelRightOpen size={16} />
+                  )}
                 </button>
               </div>
               <div className="result-body">
                 <div className="rank-caption">
-                  <span>LOCATION</span>
+                  <label>
+                    Sort{" "}
+                    <select
+                      aria-label="Sort opportunities"
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value)}
+                    >
+                      <option value="score">Opportunity score</option>
+                      <option value="competition">Lowest competition</option>
+                      <option value="partners">Complementary places</option>
+                      <option value="activity">Commercial activity</option>
+                    </select>
+                  </label>
                   <span>
                     SCORE <Info size={11} />
                   </span>
                 </div>
                 <div aria-busy={busy} className="rankings">
-                  {data.zones.map((r, i) => {
+                  {ranked.map((r) => {
+                    const i = data.zones.indexOf(r);
                     const on =
                       selected && distance(selected.point, r.point) < 0.01;
                     return (
                       <button
                         key={r.id}
+                        id={"rank-" + r.id}
+                        onMouseEnter={() => setHover(r.id)}
+                        onMouseLeave={() => setHover(null)}
+                        onFocus={() => setHover(r.id)}
+                        onBlur={() => setHover(null)}
+                        aria-pressed={!!on}
                         disabled={!!analysisError}
                         className={"rank " + (on ? "picked" : "")}
                         onClick={() => select(r.point, r.name)}
@@ -591,7 +824,10 @@ export default function Workspace({
                         </span>
                         <span className="rank-content">
                           <strong>{r.name}</strong>
-                          <small>{r.metrics.competitors} competitors</small>
+                          <small>
+                            {r.metrics.competitors} competitors ·{" "}
+                            {r.metrics.partners} partners
+                          </small>
                         </span>
                         <b>{r.score}</b>
                       </button>
@@ -613,32 +849,6 @@ export default function Workspace({
               </div>
             </aside>
           </div>
-          {analysisError && (
-            <div className="notice" role="alert">
-              {analysisError}{" "}
-              <button onClick={() => refresh((v) => v + 1)}>
-                Retry analysis
-              </button>
-            </div>
-          )}
-          {selected && !analysisError && (
-            <Summary
-              busy={busy}
-              r={selected}
-              radius={radius}
-              onDetail={detail}
-              onSave={() => saveForm(selected)}
-              onCompare={() => addCompare(selected)}
-            />
-          )}
-          <footer>
-            <span>
-              <Layers3 size={14} /> GeoIntel <i /> Powered by Overture Maps
-            </span>
-            <button onClick={() => setModal("about")}>
-              Data & methodology <ArrowUpRight size={13} />
-            </button>
-          </footer>
         </main>
       </div>
       {message && (
@@ -712,11 +922,11 @@ export default function Workspace({
           <div className="about-icon">
             <Layers3 />
           </div>
-          <h2>Overture Maps · Austin</h2>
+          <h2>Overture Maps · {meta.city}</h2>
           <p>
-            GeoIntel evaluates mapped geographic indicators across Central
-            Austin. An {meta.bufferKm} km buffer includes nearby businesses
-            beyond the study boundary.
+            GeoJeo evaluates mapped geographic indicators across {meta.city}. An{" "}
+            {meta.bufferKm} km buffer includes nearby businesses beyond the
+            study boundary.
           </p>
           <dl className="facts">
             {Object.entries({
@@ -749,9 +959,10 @@ export default function Workspace({
           <h3>Attribution</h3>
           <p>
             © Overture Maps Foundation and source contributors. Geographic
-            layers include © OpenStreetMap contributors (ODbL). Neighborhood
-            names and planning boundaries come from the City of Austin. Source
-            datasets are listed on individual places.
+            layers include © OpenStreetMap contributors (ODbL).{" "}
+            {cityId === "austin" &&
+              "Neighborhood planning areas come from the City of Austin."}{" "}
+            Source datasets are listed on individual places.
           </p>
           <a
             href="https://docs.overturemaps.org/attribution/"
@@ -855,6 +1066,12 @@ export default function Workspace({
                   <button
                     className="outline"
                     onClick={() => {
+                      if ((s.city ?? "austin") !== cityId) {
+                        setMessage(
+                          "Open this saved location to compare sites in its city.",
+                        );
+                        return;
+                      }
                       addCompare(s);
                       setModal("compare");
                     }}
@@ -887,6 +1104,7 @@ export default function Workspace({
               const item = {
                 ...(previous ?? {
                   point: selected!.point,
+                  city: cityId,
                   category,
                   radius,
                   weights,

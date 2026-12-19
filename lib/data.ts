@@ -11,7 +11,7 @@ import type {
 import RBush from "rbush";
 import { placeSchema, type DatasetMetadata } from "./model";
 import { PointIndex } from "./spatial";
-const root = path.join(process.cwd(), "public/data");
+import { currentCity, cityRoot } from "./region";
 const manifestSchema = z.object({
   city: z.string().min(1),
   release: z.string().regex(/^\d{4}-\d{2}-\d{2}\.\d+$/),
@@ -26,12 +26,14 @@ const manifestSchema = z.object({
 });
 export const metadata = (): DatasetMetadata =>
   manifestSchema.parse(
-    JSON.parse(readFileSync(path.join(root, "manifest.json"), "utf8")),
+    JSON.parse(readFileSync(path.join(cityRoot(), "manifest.json"), "utf8")),
   );
 export function asset(name: string) {
   const file = metadata().assets[name];
   if (!file || path.basename(file) !== file) throw Error("Invalid manifest");
-  return JSON.parse(gunzipSync(readFileSync(path.join(root, file))).toString());
+  return JSON.parse(
+    gunzipSync(readFileSync(path.join(cityRoot(), file))).toString(),
+  );
 }
 function load() {
   const places = z
@@ -40,7 +42,9 @@ function load() {
     .filter((p) => !p.status?.includes("closed"));
   const meta = metadata();
   const available = (key: string) =>
-    Boolean(meta.assets[key] && existsSync(path.join(root, meta.assets[key])));
+    Boolean(
+      meta.assets[key] && existsSync(path.join(cityRoot(), meta.assets[key])),
+    );
   const hasInfrastructure = available("infrastructure"),
     hasMajor = available("major");
   const addresses = available("addresses")
@@ -104,11 +108,22 @@ function load() {
     points: new PointIndex(places, (p) => [p.x, p.y]),
     infrastructure: new PointIndex(bins, (v) => [v[0], v[1]]),
     roads,
-    areas: (metadata().city === "Austin"
-      ? JSON.parse(readFileSync(path.join(root, "neighborhoods.json"), "utf8"))
+    areas: (existsSync(path.join(cityRoot(), "neighborhoods.json"))
+      ? JSON.parse(
+          readFileSync(path.join(cityRoot(), "neighborhoods.json"), "utf8"),
+        )
       : asset("boundaries")) as FeatureCollection<Polygon | MultiPolygon>,
     excluded: asset("exclusions") as Feature<MultiPolygon | Polygon>,
   };
 }
-let cache: ReturnType<typeof load>;
-export const dataset = () => (cache ??= load());
+const indexes = new Map<string, ReturnType<typeof load>>();
+export function dataset() {
+  const id = currentCity().id;
+  let cached = indexes.get(id);
+  if (!cached) {
+    cached = load();
+    if (indexes.size >= 2) indexes.delete(indexes.keys().next().value!);
+    indexes.set(id, cached);
+  }
+  return cached;
+}

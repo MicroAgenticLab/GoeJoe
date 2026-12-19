@@ -9,11 +9,14 @@ import {
 } from "@/config/categories";
 import { metadata } from "./data";
 import type { Result } from "./model";
-export const referencePath = path.join(
-  process.cwd(),
-  "data",
-  "reference.json.gz",
-);
+import { currentCity, cityRoot } from "./region";
+export const referencePath = () =>
+  path.join(
+    process.cwd(),
+    "data",
+    currentCity().directory,
+    "reference.json.gz",
+  );
 // Increment when a raw indicator or its eligibility definition changes.
 const modelVersion = 1;
 export function signature() {
@@ -30,20 +33,21 @@ export function signature() {
     .digest("hex");
 }
 type Snapshot = { signature: string; rows: Record<string, Result[]> };
-let snapshot: Snapshot | null | undefined;
+const snapshots = new Map<string, Snapshot | null>();
 export function publishedRows(category: string, radius: number) {
+  let snapshot = snapshots.get(currentCity().id);
   if (snapshot === undefined) {
     snapshot = null;
     const meta = metadata();
     if (
-      existsSync(referencePath) &&
+      existsSync(referencePath()) &&
       Object.values(meta.assets).every((file) =>
-        existsSync(path.join(process.cwd(), "public/data", file)),
+        existsSync(path.join(cityRoot(), file)),
       )
     ) {
       try {
         const parsed: Snapshot = JSON.parse(
-          gunzipSync(readFileSync(referencePath)).toString(),
+          gunzipSync(readFileSync(referencePath())).toString(),
         );
         if (parsed.signature === signature()) snapshot = parsed;
       } catch {
@@ -51,5 +55,6 @@ export function publishedRows(category: string, radius: number) {
       }
     }
   }
+  snapshots.set(currentCity().id, snapshot ?? null);
   return snapshot?.rows[category + ":" + radius];
 }

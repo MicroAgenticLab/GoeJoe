@@ -37,7 +37,7 @@ export function reportRows(
   meta: DatasetMetadata,
 ) {
   const rows: (string | number)[][] = [
-    ["GeoIntel location analysis"],
+    ["GeoJeo location analysis"],
     ["Business", category],
     ["Region", meta.city],
     ["Radius (mi, straight-line)", radius],
@@ -51,7 +51,8 @@ export function reportRows(
     ["Limitations", limitation],
     [
       "Attribution",
-      "Overture Maps Foundation and contributors, OpenStreetMap contributors, City of Austin",
+      "Overture Maps Foundation and contributors, OpenStreetMap contributors" +
+        (meta.city === "Austin" ? ", City of Austin" : ""),
     ],
   ];
   for (const r of results) {
@@ -110,7 +111,7 @@ export function downloadReport(rows: (number | string)[][]) {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = "GeoIntel-Austin-analysis.csv";
+  a.download = "GeoJeo-analysis.csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

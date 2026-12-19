@@ -14,47 +14,13 @@ import {
 } from "lucide-react";
 import { type Result, type Payload, factors, pretty } from "@/lib/model";
 import { interpretation, normalize } from "@/lib/scoring";
+import { strength } from "@/lib/report";
 import { useState } from "react";
 const num = (v: number) =>
   v.toLocaleString("en-US", { maximumFractionDigits: 1 });
-export function Summary({
-  r,
-  radius,
-  onDetail,
-  onSave,
-  onCompare,
-  busy,
-}: {
-  busy: boolean;
-  r: Result;
-  radius: number;
-  onDetail: () => void;
-  onSave: () => void;
-  onCompare: () => void;
-}) {
+export function Summary({ r }: { r: Result }) {
   return (
     <section className="summary">
-      <div className="sectionline">
-        <div>
-          <div className="miniheading">
-            <span className="line" /> LOCATION OVERVIEW
-          </div>
-          <h2>
-            {r.name} <span className="within">Within {radius} mi</span>
-          </h2>
-        </div>
-        <div className="actions">
-          <button className="outline" disabled={busy} onClick={onSave}>
-            <Bookmark size={15} /> Save
-          </button>
-          <button className="outline" disabled={busy} onClick={onCompare}>
-            <GitCompareArrows size={16} /> Compare
-          </button>
-          <button className="outline" disabled={busy} onClick={onDetail}>
-            View analysis <ArrowUpRight size={15} />
-          </button>
-        </div>
-      </div>
       <div className="metrics">
         {[
           {
@@ -137,23 +103,29 @@ export function Details({
           <small>/100</small>
         </b>
       </div>
-      <h3>Score breakdown</h3>
-      <p className="muted">
-        Each bar shows the percentile against eligible Central Austin cells
-        using the same radius and business type.
+      <p>
+        {strength(r)} The opportunity score is a relative geographic indicator.
+        It does not predict profitability.
       </p>
-      {factors.map((f, i) => (
-        <div className="factor" key={f}>
-          <div>
-            <span>{f}</span>
-            <small>{Math.round(w[i] * 100)}% weight</small>
-            <b>{r.components[i] ?? "—"}</b>
+      <details open>
+        <summary>Score breakdown</summary>
+        <p className="muted">
+          Each bar shows the percentile against eligible cells in the selected
+          city using the same radius and business type.
+        </p>
+        {factors.map((f, i) => (
+          <div className="factor" key={f}>
+            <div>
+              <span>{f}</span>
+              <small>{Math.round(w[i] * 100)}% weight</small>
+              <b>{r.components[i] ?? "—"}</b>
+            </div>
+            <div className="track">
+              <i style={{ width: (r.components[i] ?? 0) + "%" }} />
+            </div>
           </div>
-          <div className="track">
-            <i style={{ width: (r.components[i] ?? 0) + "%" }} />
-          </div>
-        </div>
-      ))}
+        ))}
+      </details>
       <p className="notice">
         <Info size={16} />
         {r.quality}. {interpretation(r.score)}. Low competition alone does not

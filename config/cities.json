@@ -1,0 +1,264 @@
+[
+  {
+    "id": "austin",
+    "name": "Austin",
+    "state": "TX",
+    "country": "US",
+    "center": [
+      -97.738,
+      30.276
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -97.784,
+      30.234,
+      -97.691,
+      30.319
+    ],
+    "directory": "",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0",
+    "labels": "/data/neighborhoods.json",
+    "supplementalCredit": "City of Austin"
+  },
+  {
+    "id": "round-rock",
+    "name": "Round Rock",
+    "state": "TX",
+    "country": "US",
+    "center": [
+      -97.679,
+      30.509
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -97.708,
+      30.483,
+      -97.652,
+      30.535
+    ],
+    "directory": "round-rock",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "georgetown",
+    "name": "Georgetown",
+    "state": "TX",
+    "country": "US",
+    "center": [
+      -97.678,
+      30.635
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -97.7,
+      30.609,
+      -97.651,
+      30.664
+    ],
+    "directory": "georgetown",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "san-antonio",
+    "name": "San Antonio",
+    "state": "TX",
+    "country": "US",
+    "center": [
+      -98.49,
+      29.425
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -98.52,
+      29.395,
+      -98.46,
+      29.455
+    ],
+    "directory": "san-antonio",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "dallas",
+    "name": "Dallas",
+    "state": "TX",
+    "country": "US",
+    "center": [
+      -96.797,
+      32.777
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -96.827,
+      32.747,
+      -96.767,
+      32.807
+    ],
+    "directory": "dallas",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "houston",
+    "name": "Houston",
+    "state": "TX",
+    "country": "US",
+    "center": [
+      -95.37,
+      29.76
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -95.4,
+      29.73,
+      -95.34,
+      29.79
+    ],
+    "directory": "houston",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "fort-worth",
+    "name": "Fort Worth",
+    "state": "TX",
+    "country": "US",
+    "center": [
+      -97.33,
+      32.755
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -97.36,
+      32.725,
+      -97.3,
+      32.785
+    ],
+    "directory": "fort-worth",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "san-francisco",
+    "name": "San Francisco",
+    "state": "CA",
+    "country": "US",
+    "center": [
+      -122.42,
+      37.775
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -122.45,
+      37.745,
+      -122.39,
+      37.805
+    ],
+    "directory": "san-francisco",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "chicago",
+    "name": "Chicago",
+    "state": "IL",
+    "country": "US",
+    "center": [
+      -87.63,
+      41.882
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -87.66,
+      41.852,
+      -87.6,
+      41.912
+    ],
+    "directory": "chicago",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "new-york",
+    "name": "New York",
+    "state": "NY",
+    "country": "US",
+    "center": [
+      -73.99,
+      40.748
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -74.02,
+      40.718,
+      -73.96,
+      40.778
+    ],
+    "directory": "new-york",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "los-angeles",
+    "name": "Los Angeles",
+    "state": "CA",
+    "country": "US",
+    "center": [
+      -118.244,
+      34.052
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -118.274,
+      34.022,
+      -118.214,
+      34.082
+    ],
+    "directory": "los-angeles",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "miami",
+    "name": "Miami",
+    "state": "FL",
+    "country": "US",
+    "center": [
+      -80.193,
+      25.762
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -80.223,
+      25.732,
+      -80.163,
+      25.792
+    ],
+    "directory": "miami",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  },
+  {
+    "id": "seattle",
+    "name": "Seattle",
+    "state": "WA",
+    "country": "US",
+    "center": [
+      -122.332,
+      47.607
+    ],
+    "zoom": 12.3,
+    "bounds": [
+      -122.362,
+      47.577,
+      -122.302,
+      47.637
+    ],
+    "directory": "seattle",
+    "bufferKm": 8.2,
+    "release": "2026-11-18.0"
+  }
+]

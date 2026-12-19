@@ -7,6 +7,7 @@ import {
   partnerImportance,
   matches,
 } from "@/config/categories";
+import { currentCity } from "./region";
 import { dataset } from "./data";
 import { publishedRows } from "./reference-data";
 import { distance, segmentDistance, withinBounds } from "./spatial";
@@ -242,7 +243,7 @@ export function buildReference(category: string, radius: number) {
 }
 const references = new Map<string, { rows: Result[]; samples: number[][] }>();
 function reference(category: string, radius: number) {
-  const key = category + radius;
+  const key = currentCity().id + ":" + category + radius;
   let saved = references.get(key);
   if (saved) return saved;
   const rows =

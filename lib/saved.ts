@@ -4,6 +4,7 @@ import { xy, radii, type Saved } from "./model";
 const schema = z.array(
   z.object({
     id: z.string(),
+    city: z.string().optional(),
     name: z.string().max(180),
     note: z.string().max(500),
     point: xy,

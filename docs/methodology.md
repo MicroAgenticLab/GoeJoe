@@ -1,10 +1,10 @@
-# How GeoIntel ranks locations
+# How GeoJeo ranks locations
 
-A score answers a narrow question. How do the mapped surroundings of this point compare with eligible Central Austin locations for the same business type and radius? All weights and thresholds are product heuristics. They have not been trained on business outcomes.
+A score answers a narrow question. How do the mapped surroundings of this point compare with eligible locations in the same city for the same business type and radius? All weights and thresholds are product heuristics. They have not been trained on business outcomes.
 
 ## Geometry and eligibility
 
-The candidate grid uses H3 resolution 8. The center must fall in the study rectangle in config/region.json, outside mapped water and excluded land uses (parks, cemeteries, golf courses, forest, recreation grounds, reserves, military areas and airports where classified). A center needs at least 12 mapped commercial establishments and one building when building data are available. The commercial threshold prevents isolated cells from winning solely because they lack competitors. A drawn polygon restricts the candidate pool while retaining the full regional reference distribution.
+The candidate grid uses H3 resolution 8. The center must fall in the study rectangle in config/cities.json, outside mapped water and excluded land uses (parks, cemeteries, golf courses, forest, recreation grounds, reserves, military areas and airports where classified). A center needs at least 12 mapped commercial establishments and one building when building data are available. The commercial threshold prevents isolated cells from winning solely because they lack competitors. A drawn polygon restricts the candidate pool while retaining the full regional reference distribution.
 
 The 8.2 km extraction buffer exceeds the largest supported search radius of 5 miles (8.047 km). Point queries use an RBush bounding-box search followed by a great-circle distance test. Circle area is πr² in km². Every reported distance is straight-line. The nearest competitor metric is censored at the search radius. A missing value means no matching place appeared inside that circle.
 
