@@ -1,4 +1,9 @@
 "use client";
+import dynamic from "next/dynamic";
+import type { Preferences } from "@/lib/workspace-link";
+import type { XY } from "@/lib/model";
+import { FlaskConical } from "lucide-react";
+const Simulator = dynamic(() => import("./Simulator"), { ssr: false });
 import { useEffect, useState } from "react";
 import {
   Bookmark,
@@ -53,10 +58,12 @@ export default function WorkspaceHeader({
   city,
   active,
   onNavigate,
+  scenario,
   compareCount,
   dark,
   toggleTheme,
 }: {
+  scenario: { city: string; prefs?: Preferences; point?: XY };
   city: string;
   active: Destination;
   onNavigate: (destination: Destination) => void;
@@ -64,44 +71,59 @@ export default function WorkspaceHeader({
   dark: boolean;
   toggleTheme: () => void;
 }) {
+  const [simulating, setSimulating] = useState(false);
   return (
-    <header className="workspace-header">
-      <div className="brand">
-        <span className="brand-icon">
-          <Layers3 size={23} strokeWidth={2.2} />
-        </span>
-        Geo<span>Jeo</span>
-      </div>
-      <nav aria-label="Primary">
-        {destinations.map(({ key, label, short, icon: Icon }) => (
+    <>
+      <header className="workspace-header">
+        <div className="brand">
+          <span className="brand-icon">
+            <Layers3 size={23} strokeWidth={2.2} />
+          </span>
+          Geo<span>Jeo</span>
+        </div>
+        <nav aria-label="Primary">
+          {destinations.map(({ key, label, short, icon: Icon }) => (
+            <button
+              key={key}
+              className={active === key ? "active" : undefined}
+              aria-label={label}
+              aria-current={active === key ? "page" : undefined}
+              onClick={() => onNavigate(key)}
+            >
+              <Icon size={16} />
+              <span className="nav-full">{label}</span>
+              <span className="nav-short">{short}</span>
+              {key === "compare" && compareCount > 0 && <b>{compareCount}</b>}
+            </button>
+          ))}
           <button
-            key={key}
-            className={active === key ? "active" : undefined}
-            aria-label={label}
-            aria-current={active === key ? "page" : undefined}
-            onClick={() => onNavigate(key)}
+            aria-label="Market Simulator"
+            aria-haspopup="dialog"
+            onClick={() => setSimulating(true)}
           >
-            <Icon size={16} />
-            <span className="nav-full">{label}</span>
-            <span className="nav-short">{short}</span>
-            {key === "compare" && compareCount > 0 && <b>{compareCount}</b>}
+            <FlaskConical size={16} />
+            <span className="nav-full">Simulator</span>
+            <span className="nav-short">Simulate</span>
           </button>
-        ))}
-      </nav>
-      <div className="head-right">
-        <span className="system">
-          <i />
-          {city} workspace
-        </span>
-        <button
-          className="theme"
-          aria-label="Toggle theme"
-          aria-pressed={dark}
-          onClick={toggleTheme}
-        >
-          {dark ? <Sun size={17} /> : <Moon size={17} />}
-        </button>
-      </div>
-    </header>
+        </nav>
+        <div className="head-right">
+          <span className="system">
+            <i />
+            {city} workspace
+          </span>
+          <button
+            className="theme"
+            aria-label="Toggle theme"
+            aria-pressed={dark}
+            onClick={toggleTheme}
+          >
+            {dark ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+        </div>
+      </header>
+      {simulating && (
+        <Simulator {...scenario} onClose={() => setSimulating(false)} />
+      )}
+    </>
   );
 }

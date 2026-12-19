@@ -1,3 +1,4 @@
+import ReportMap from "./ReportMap";
 import { factors, type Result, type DatasetMetadata } from "@/lib/model";
 import { normalize, interpretation } from "@/lib/scoring";
 import { limitation, strength } from "@/lib/report";
@@ -26,6 +27,9 @@ export default function PrintReport({
         Prepared {date.slice(0, 10)} · Overture release {meta.release} ·
         Extracted {meta.extracted}
       </p>
+      <ReportMap
+        points={results.map((r) => ({ point: r.point, role: "Site" }))}
+      />
       {results.length > 1 && (
         <section>
           <h2>Candidate comparison</h2>

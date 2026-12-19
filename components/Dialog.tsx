@@ -21,6 +21,7 @@ export function Dialog({
   return (
     <dialog
       className={wide ? "wide" : ""}
+      aria-label={title}
       ref={ref}
       onCancel={onClose}
       onClick={(e) => {

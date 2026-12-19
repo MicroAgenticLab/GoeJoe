@@ -3,7 +3,7 @@ import { useState, useEffect, type PointerEvent } from "react";
 const initial = {
   left: true,
   right: true,
-  overview: true,
+  overview: false,
   leftWidth: 248,
   rightWidth: 290,
 };
@@ -18,7 +18,7 @@ export function usePanels() {
       set({
         left: v.left !== false,
         right: v.right !== false,
-        overview: v.overview !== false,
+        overview: v.overview === true,
         leftWidth: Math.max(220, Math.min(380, Number(v.leftWidth) || 248)),
         rightWidth: Math.max(240, Math.min(420, Number(v.rightWidth) || 290)),
       });

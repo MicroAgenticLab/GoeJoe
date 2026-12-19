@@ -61,6 +61,7 @@ export default function NationalWorkspace({
   return (
     <>
       <WorkspaceHeader
+          scenario={{city:city.id}}
         city={city.name}
         dark={dark}
         toggleTheme={toggleTheme}

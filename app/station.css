@@ -609,3 +609,38 @@
 @media print{.workspace-header{display:none!important}}
 .us-picker{line-height:1.4}.us-picker .city-menu{min-width:min(290px,90vw)}.us-picker .city-menu>div{max-height: min(42vh,350px);overflow:auto}.us-picker .city-menu button{text-align:left;justify-content:flex-start;width:100%}.us-picker .city-menu p{padding:8px;font-size:12px}.national-workspace{padding:0 16px 16px;max-width:none}.national-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:12px}.national-map,.national-card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px}.national-card>*+*{margin-top:12px}.national-card h2{font-size:20px;font-weight:650}.national-card h3{font-weight:650}.national-map iframe{width:100%;height:62vh;border:0}.national-map a{font-size:12px}.national-card .actions{flex-wrap:wrap}@media(max-width:780px){.national-grid{grid-template-columns:1fr}.national-map iframe{height:32vh}.national-workspace .toolbar-title{flex-wrap:wrap}.national-workspace{padding:0 8px 10px}.us-picker .city-menu{left:auto;right:0}}@media print{.national-map,.national-workspace button{display:none}.national-grid{display:block}}
 .city-market-profile{display:grid;gap:8px}.city-counts{margin:8px 0}.city-counts>div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line);text-transform:capitalize}.national-card summary{cursor:pointer;font-weight:600}.national-card details p{margin-top:5px}
+
+@media(min-width:961px){
+ .station:not(.fullmap) .workspace{grid-template-columns:minmax(0,1fr) var(--right);grid-template-rows:auto minmax(0,1fr)}
+ .station .workspace>.controls{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:12px;padding:3px 8px;border-bottom:1px solid var(--line);width:auto}
+ .station .controls .controls-body{flex:1;display:flex;flex-direction:row;align-items:center;gap:10px;padding:3px;overflow:visible;flex-wrap:wrap}
+ .station .controls .controls-body>*{margin:0;width:auto}
+ .station .controls .controls-body :is(.controls-rule,.source-box,.helper),.station .controls .splitter{display:none}
+ .station .controls .panel-title{border:none;padding:0;min-height:32px;height:32px}
+ .station .controls .panel-title h2,.station .controls .panel-title>svg{display:none}
+ .station .controls.rail .controls-body{display:none}
+ .station .controls.rail .panel-title{width:auto}
+ .station .controls.rail .panel-title button:after{content:"Analysis controls";white-space:nowrap;margin-left:5px}
+ .station .controls.rail .panel-title button{display:flex;width:auto}
+ .station .controls .fieldlabel{font-size:11px}
+ .station .controls .radius-group{display:flex}
+ .station .rank.leading{border-inline-start:3px solid #298064}
+}
+.architecture{display:grid;gap:6px;padding-left:1.5em}.architecture li{padding:6px}.architecture span{display:block;color:var(--muted)}
+.scenario,.scenario section,.twin-grid section{display:grid;align-content:start;gap:10px;min-width:0}
+.scenario-grid,.twin-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
+.scenario label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.scenario input,.scenario select,.twin-grid select{padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:inherit;min-width:0;max-width:100%}
+.scenario .dna-map,.twin-grid .dna-map{height:260px;min-height:0;border-radius:8px;overflow:hidden}
+.scenario table{width:100%;border-collapse:collapse;font-size:13px}
+.scenario td,.scenario th{padding:6px;text-align:left;border-bottom:1px solid var(--line)}
+.scenario .actions{flex-wrap:wrap;display:flex;gap:6px}.scenario [aria-pressed=true]{border-color:#287b57}
+@media(max-width:650px){.scenario-grid,.twin-grid{grid-template-columns:1fr}.scenario .dna-map,.twin-grid .dna-map{height:180px}.workspace-header nav button{flex-direction:column;font-size:10px;gap:2px}}
+@media print{body:has(dialog .scenario)>*:not(dialog){display:none!important}body dialog:has(.scenario){display:block!important;position:static;max-height:none;width:100%;max-width:none;overflow:visible;border:0}dialog:has(.scenario) .dialog-body{max-height:none;overflow:visible}dialog:has(.scenario)::backdrop{background:white}.scenario button,.scenario select,.scenario input,.scenario label{display:none!important}}
+.station.fullmap .workspace>.controls{display:none}
+@media(max-width:960px){
+ .station .controls.expanded{inset:auto 9px 42px;width:calc(100% - 18px);max-height:65%;overflow:auto}
+ .station .workspace:has(.controls.expanded) .results{visibility:hidden}
+}
+@media(min-width:961px){.station .controls .radius-group button{min-width:33px;min-height:30px}.station .controls .fieldlabel:not(:first-child){margin:0}}
+@media(min-width:641px) and (max-width:1000px){.workspace-header .nav-full{display:none}.workspace-header .nav-short{display:inline}.workspace-header nav button{white-space:nowrap}.workspace-header{padding:0 10px}}

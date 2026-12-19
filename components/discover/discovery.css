@@ -538,3 +538,24 @@
   }
 }
 .scenario-sheet{overflow:auto}.scenario-sheet table{border-collapse:collapse;width:100%;font-size:12px}.scenario-sheet td,.scenario-sheet th{text-align:left;padding:4px 2px;border-bottom:1px solid var(--line)}.scenario-sheet input{width:100%;min-width:45px;padding:4px!important}.scenario-sheet input:invalid{outline:1px solid #b8472b}
+
+@media(min-width:1025px){
+ .dna-layout{grid-template-columns:minmax(0,1fr) minmax(285px,23%);align-items:start}
+ .dna-controls{grid-column:1/-1}
+ .dna-controls[open]{display:flex;align-items:center}
+ .dna .dna-toolbar{display:flex;flex-wrap:wrap;align-items:end;padding:7px 12px;gap:10px}
+ .dna .dna-controls .panel-title{align-self:center;border:0}
+ .dna .dna-map-card>.dna-map{height:max(350px,calc(100dvh - 245px))}
+}
+.dna .drawer-toggle{margin-inline-start:auto;padding:5px!important}
+.dna-results[hidden]{display:none}
+@media(min-width:1025px){.dna-layout:has(.dna-results-panel.folded){grid-template-columns:minmax(0,1fr) auto}.dna-results-panel.folded .panel-title> :not(button){display:none}}
+.dna .dna-option{display:grid!important;grid-template-columns:1fr auto;text-align:left;width:100%}
+.dna-option small{grid-column:1/-1;grid-row:2;font-size:12px;font-weight:450;color:var(--muted)}
+.dna .twin-grid .dna-map{height:205px}
+@media(max-width:700px){
+ .dna-layout.has-results{position:relative;gap:0}
+ .dna-layout.has-results .dna-map-card>.dna-map{height:55dvh}
+ .dna-layout.has-results .dna-results-panel{position:relative;margin:-24px 4px 0;z-index:1;box-shadow:0 -4px 16px #17332318;border-radius:14px 14px 0 0}
+ .dna-layout.has-results .dna-results{max-height:44dvh;overflow:auto}
+}

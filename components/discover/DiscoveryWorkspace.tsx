@@ -2,6 +2,10 @@
 import { useRouter } from "next/navigation";
 import WorkspaceHeader, { useWorkspaceTheme } from "../WorkspaceHeader";
 import USCityPicker from "../USCityPicker";
+import type { Scenario, Outcome } from "@/lib/scenario";
+import ReportMap from "../ReportMap";
+import Architecture from "../Architecture";
+import Twins from "./Twins";
 import CostScenarios from "./CostScenarios";
 import { suitability } from "@/lib/discovery/suitability";
 import profiles from "@/config/discovery-structures.json";
@@ -17,7 +21,7 @@ import {
 } from "lucide-react";
 import DiscoveryMap, { type City } from "./DiscoveryMap";
 import type { Area, Discovery, Concept } from "@/lib/discovery/market";
-import { radii, type XY } from "@/lib/model";
+import { defaults, radii, type XY } from "@/lib/model";
 import {
   endcapCosts,
   regionalCosts,
@@ -147,6 +151,11 @@ function Station({ cities }: { cities: City[] }) {
     [name, setName] = useState("Study center"),
     [query, setQuery] = useState(""),
     [hits, setHits] = useState<{ name: string; point: XY }[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [simulation, setSimulation] = useState<{
+    input: Scenario;
+    output: Outcome;
+  } | null>(null);
   const [result, setResult] = useState<Discovery | null>(null),
     [category, setCategory] = useState<Concept>("coffee_shop"),
     [building, setBuilding] = useState(""),
@@ -273,6 +282,7 @@ function Station({ cities }: { cities: City[] }) {
         data = await r.json();
       if (!r.ok) throw Error(data.error);
       setResult(data);
+      setDrawerOpen(true);
       setCategory(
         data.opportunities.find(
           (o: { category: string }) => o.category === preferred,
@@ -402,6 +412,7 @@ function Station({ cities }: { cities: City[] }) {
     scenarios: costScenarios(costs, budget),
     suitability: site && op ? suitability(site, op.category) : null,
     checklist: [...due, ...(op ? profiles.checks[op.category] : [])],
+    simulation,
     structureProfileVersion: profiles.version,
     source: "Overture Maps " + city.release,
     limitations:
@@ -471,6 +482,15 @@ function Station({ cities }: { cities: City[] }) {
   return (
     <>
       <WorkspaceHeader
+        scenario={{
+          city: city.id,
+          point: area.point,
+          prefs: {
+            category: op?.category ?? category,
+            radius: area.radius,
+            weights: defaults,
+          },
+        }}
         city={city.name}
         dark={dark}
         toggleTheme={toggleTheme}
@@ -516,7 +536,7 @@ function Station({ cities }: { cities: City[] }) {
               {message}
             </p>
           )}
-          <div className="dna-layout">
+          <div className={"dna-layout" + (result ? " has-results" : "")}>
             <details className="dna-controls" open>
               <summary className="panel-title">
                 <SlidersHorizontal size={17} />
@@ -611,13 +631,27 @@ function Station({ cities }: { cities: City[] }) {
                 )}
               </div>
             </div>
-            <aside className="dna-results-panel">
+            <aside
+              className={"dna-results-panel" + (drawerOpen ? "" : " folded")}
+            >
               <div className="panel-title">
                 <Target size={17} />
                 <h2>Ranked opportunities</h2>
                 {result && <span className="count">{options.length}</span>}
+                <button
+                  className="drawer-toggle"
+                  aria-label="Toggle opportunity drawer"
+                  aria-expanded={drawerOpen}
+                  onClick={() => setDrawerOpen(!drawerOpen)}
+                >
+                  <ChevronDown size={16} />
+                </button>
               </div>
-              <div className="dna-results" aria-live="polite">
+              <div
+                className="dna-results"
+                hidden={!drawerOpen}
+                aria-live="polite"
+              >
                 {!result ? (
                   <>
                     <Fingerprint className="dna-symbol" />
@@ -652,6 +686,9 @@ function Station({ cities }: { cities: City[] }) {
                         onClick={() => select(o.category)}
                       >
                         <strong>{o.label}</strong>
+                        <small>
+                          {o.observed} mapped · {o.expected.toFixed(1)} expected
+                        </small>
                         <span>
                           {Math.round(o.gap * 100)}% below peers{" "}
                           <ArrowRight size={14} />
@@ -704,6 +741,12 @@ function Station({ cities }: { cities: City[] }) {
                               <summary>
                                 Neighborhood Twins ({op.peers.length})
                               </summary>
+                              <Twins
+                                city={city}
+                                cities={cities}
+                                result={result}
+                                op={op}
+                              />
                               {op.peers.map((p) => (
                                 <p key={p.point.join()}>
                                   <a
@@ -810,6 +853,13 @@ function Station({ cities }: { cities: City[] }) {
                                     : "A different food-service use is mapped here."}
                                 </p>
                                 <small>Overture ID {site.id}</small>
+                                <p>
+                                  Mapped road length within 500 m ·{" "}
+                                  {site.nearbyRoadKm == null
+                                    ? "Unavailable"
+                                    : site.nearbyRoadKm.toFixed(1) + " km"}
+                                  . Property availability · Unverified.
+                                </p>
                                 <p>
                                   {profiles.checks[op.category].join(". ")}.
                                 </p>
@@ -972,7 +1022,29 @@ function Station({ cities }: { cities: City[] }) {
                           <button onClick={() => storeEntry(true)}>
                             Compare
                           </button>
-                          <button onClick={() => setPanel("Report")}>
+                          <button
+                            onClick={() => {
+                              let matched = null;
+                              try {
+                                const runs = JSON.parse(
+                                  localStorage.getItem(
+                                    "geojeo:scenarios:1:" + city.id,
+                                  ) || "[]",
+                                ) as { input: Scenario; output: Outcome }[];
+                                matched =
+                                  runs.find(
+                                    (r) =>
+                                      r.output.release === city.release &&
+                                      r.input.point.join() ===
+                                        area.point.join() &&
+                                      r.input.radius === area.radius &&
+                                      r.input.category === op.category,
+                                  ) ?? null;
+                              } catch {}
+                              setSimulation(matched);
+                              setPanel("Report");
+                            }}
+                          >
                             Report & exports
                           </button>
                         </div>
@@ -1091,6 +1163,7 @@ function Station({ cities }: { cities: City[] }) {
             )}
             {panel === "About the Data" && (
               <>
+                <Architecture />
                 <p>
                   GeoJeo compares equally sized areas using real mapped
                   establishments, buildings and roads. Similarity excludes the
@@ -1147,6 +1220,15 @@ function Station({ cities }: { cities: City[] }) {
                   {result.target.km2.toFixed(2)} km² · {result.target.total}{" "}
                   mapped places · {result.target.diversity} categories
                 </p>
+                <h3>Executive summary</h3>
+                <p>
+                  {op.label} has {op.observed} mapped businesses in this study
+                  area, {Math.round(op.gap * 100)}% below its peer benchmark.
+                  Discovery score {Math.round(op.score * 100)}/100.
+                </p>
+                <ReportMap
+                  points={[...op.points, { point: area.point, role: "Site" }]}
+                />
                 <h3>Market DNA</h3>
                 <p>
                   {Math.round(result.target.classified * 100)}% of
@@ -1167,6 +1249,14 @@ function Station({ cities }: { cities: City[] }) {
                       ))}
                   </tbody>
                 </table>
+                <h3>Opportunity score breakdown</h3>
+                <p>
+                  Market gap (55%) · {Math.round(op.gap * 100)}%. Peer
+                  similarity (25%) · {Math.round(op.evidence.similarity * 100)}
+                  %. Complementary share (10%) ·{" "}
+                  {Math.round(op.evidence.complements * 100)}%. Classified share
+                  (10%) · {Math.round(op.evidence.classified * 100)}%.
+                </p>
                 <h3>Market evidence</h3>
                 <p>
                   {op.observed} observed against {op.expected.toFixed(1)}{" "}
@@ -1208,6 +1298,21 @@ function Station({ cities }: { cities: City[] }) {
                     size, availability and zoning require verification.
                   </p>
                 ))}
+                {simulation && (
+                  <>
+                    <h3>Saved simulation at this site</h3>
+                    <p>
+                      {simulation.input.edits.length} geographic changes ·
+                      original score{" "}
+                      {simulation.output.before.score ?? "Unavailable"} ·
+                      simulated score{" "}
+                      {simulation.output.after.score ?? "Unavailable"}.
+                      Competitors {simulation.output.before.metrics.competitors}{" "}
+                      → {simulation.output.after.metrics.competitors}. Baseline
+                      percentiles are fixed.
+                    </p>
+                  </>
+                )}
                 <h3>Financial scenario</h3>
                 <p>
                   {range}.{" "}

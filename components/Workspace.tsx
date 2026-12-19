@@ -1,4 +1,5 @@
 "use client";
+import Architecture from "./Architecture";
 import WorkspaceHeader, { useWorkspaceTheme } from "./WorkspaceHeader";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -467,6 +468,7 @@ export default function Workspace({
         }
       >
         <WorkspaceHeader
+          scenario={{ city: cityId, prefs: settings, point: selected?.point }}
           city={meta.city}
           dark={dark}
           toggleTheme={toggleTheme}
@@ -816,7 +818,11 @@ export default function Workspace({
                         onBlur={() => setHover(null)}
                         aria-pressed={!!on}
                         disabled={!!analysisError}
-                        className={"rank " + (on ? "picked" : "")}
+                        className={
+                          "rank " +
+                          (i === 0 ? "leading " : "") +
+                          (on ? "picked" : "")
+                        }
                         onClick={() => select(r.point, r.name)}
                       >
                         <span className="rank-index">
@@ -826,7 +832,17 @@ export default function Workspace({
                           <strong>{r.name}</strong>
                           <small>
                             {r.metrics.competitors} competitors ·{" "}
-                            {r.metrics.partners} partners
+                            {r.metrics.partners} complementary businesses
+                          </small>
+                          <small>
+                            {
+                              factors[
+                                r.components.indexOf(
+                                  Math.max(...r.components.map((v) => v ?? -1)),
+                                )
+                              ]
+                            }{" "}
+                            leads this score.
                           </small>
                         </span>
                         <b>{r.score}</b>
@@ -944,6 +960,7 @@ export default function Workspace({
               </div>
             ))}
           </dl>
+          <Architecture />
           <h3>Scoring methodology</h3>
           <p>
             Eligible H3 resolution 8 centers need at least 12 mapped commercial

@@ -275,7 +275,10 @@ export function discover(area: Area) {
           upper,
           gap,
           points,
-          peers: peers.map(({ p, score }) => ({
+          peers: peers.map(({ p, score }, index) => ({
+            normalized: expectedCounts[index],
+            km2: p.km2,
+            geography: p.geography,
             city: p.city,
             point: p.point,
             total: p.total,
@@ -299,7 +302,14 @@ export function discover(area: Area) {
     target,
     opportunities,
     buildingCount: buildings.length,
-    buildings: buildings.slice(0, 30),
+    buildings: buildings.slice(0, 30).map((b) => ({
+      ...b,
+      nearbyRoadKm: dataset().hasInfrastructure
+        ? dataset()
+            .infrastructure.query(b.point, 0.5)
+            .reduce((sum, row) => sum + row.value[4], 0)
+        : null,
+    })),
     release: meta.release,
     extracted: meta.extracted,
     settings,

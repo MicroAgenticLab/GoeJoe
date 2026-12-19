@@ -461,7 +461,7 @@ export default function MapView(props: Props) {
           type: "circle",
           paint: {
             "circle-radius": 12,
-            "circle-color": "#167451",
+            "circle-color": ["case", ["get", "faded"], "#749787", "#167451"],
             "circle-stroke-color": "#fff",
             "circle-stroke-width": 2,
           },
@@ -626,7 +626,15 @@ export default function MapView(props: Props) {
     set(
       "ranks",
       collection(
-        props.data.zones.map((r, i) => pt(r.point, { rank: i + 1, id: r.id })),
+        props.data.zones.map((r, i) =>
+          pt(r.point, {
+            rank: i + 1,
+            id: r.id,
+            faded:
+              !!props.selected &&
+              props.selected.point.join() !== r.point.join(),
+          }),
+        ),
       ),
     );
     set(

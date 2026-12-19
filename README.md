@@ -35,6 +35,8 @@ npm run build
 npm start -- --hostname 127.0.0.1 --port 43170
 ```
 
+Check that the terminal identifies this project as `geojeo@1.0.0` and reports `Ready`. The browser header should say **GeoJeo**. If the terminal reports `EADDRINUSE`, another process owns the port. Run `npm start -- --hostname 127.0.0.1 --port 43171` and open [GeoJeo on port 43171](http://127.0.0.1:43171/).
+
 Open [local Explore](http://127.0.0.1:43170/) or [local Austin discovery](http://127.0.0.1:43170/discover?city=austin). Port **43170** is intentional. For development, stop the production server and run `npm run dev -- --hostname 127.0.0.1 --port 43170`. If the port is already in use, choose a free port and update the browser URL to match.
 
 ### Quick API checks
@@ -59,6 +61,24 @@ The first response lists Miami, FL. The second returns city ID `miami` and `exac
 3. Search a business name or address, click the map, or draw a polygon with the pencil tool. The polygon restricts recommendation centers. Each center still uses the selected circular radius.
 4. Use **View analysis** to inspect component percentiles, competitors, complementary places, infrastructure and coverage. Map layers include building footprints, commercial activity, opportunity cells and neutral places.
 5. Change scoring weights, add locations to Compare, or save a location with a custom name and note. Export includes the selected site and comparison sites.
+
+## Review the Market Simulator and Neighborhood Twins
+
+1. Open [Round Rock Explore](https://geojeo.vercel.app/?city=round-rock&radius=0.25), select a ranked site and open **Simulator** in the primary navigation. The baseline inherits the site, category, weights and radius.
+2. Choose **Open competing businesses**, leave the count at one and use the study center. Select **Add change → Run simulation**. The competition count increases by one. A percentile or rounded score can stay the same. Use **Before** and **Scenario map** to inspect the geographic changes.
+3. Try closing a mapped competitor or adding a complementary business. For residential and commercial developments, enter a building count and footprint per building in square meters. Both model physical development. For a category comparison, select a new category, add the change and run it against the original category’s fixed reference.
+4. Expand **Updated opportunity rankings**, then **Save scenario** and compare it from the saved-run selector. **Undo** edits the draft, **Run simulation** calculates it, and **Reset** restores the baseline. JSON preserves inputs, release and results. CSV and Print / PDF summarize the comparison. Saved scenarios are local to the browser and study city.
+5. In Austin Discover, run the default search. Open **Neighborhood Twins → Inspect peer maps** and change the peer. Compare observed businesses, business mix, road and building densities, classification coverage and the expected count implied by that peer.
+
+To verify a simulation directly, run this against your local production server. The response contains the original and simulated site, updated rankings, mapped comparison points, tile revision and Overture release. For this request, `after.metrics.competitors` exceeds `before.metrics.competitors` by one.
+
+```bash
+curl -fsS http://127.0.0.1:43170/api/simulate \
+  -H 'Content-Type: application/json' \
+  -d '{"city":"round-rock","category":"coffee_shop","target":"coffee_shop","point":[-97.679,30.509],"radius":0.25,"weights":[30,25,20,15,10],"edits":[{"kind":"competitor","point":[-97.679,30.509],"count":1,"footprint":200}]}'
+```
+
+The simulator operates in the three published regional study areas. It applies hypothetical changes in memory and recalculates affected H3 candidates, including newly eligible cells. Population, traffic, rent, revenue and demand projections are outside this model. Regional scoring and peer comparisons use the pinned Overture release.
 
 ## Regional data
 
@@ -124,7 +144,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Vitest covers the analysis engine, source data, nationwide city selection, boundary detection, building-pin invariants, and finance. Playwright starts a local production server on port **3148** and exercises six browser journeys. To use installed Google Chrome, run `GEOINTEL_CHROME_CHANNEL=chrome npm run test:e2e`. To test the deployed build, run `GEOINTEL_TEST_URL=https://geojeo.vercel.app npm run test:e2e` after installing Chromium. On Linux systems missing browser libraries, Playwright provides `npx playwright install --with-deps chromium`.
+Vitest covers the analysis engine, source data, nationwide city selection, boundary detection, building-pin invariants, and finance. Playwright starts a local production server on port **3148** and exercises eight browser journeys. To use installed Google Chrome, run `GEOINTEL_CHROME_CHANNEL=chrome npm run test:e2e`. To test the deployed build, run `GEOINTEL_TEST_URL=https://geojeo.vercel.app npm run test:e2e` after installing Chromium. On Linux systems missing browser libraries, Playwright provides `npx playwright install --with-deps chromium`.
 
 Optional Python verification uses the project's extraction environment:
 

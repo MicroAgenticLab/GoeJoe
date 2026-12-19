@@ -16,6 +16,8 @@ export type City = {
   release: string;
 };
 type Props = {
+  compact?: boolean;
+  pins?: { point: XY; role: string }[];
   city: City;
   area: Area;
   result: Discovery | null;
@@ -157,6 +159,40 @@ export default function DiscoveryMap(props: Props) {
           "line-width": 3,
         },
       });
+      for (const role of ["Competitor", "Complementary"]) {
+        const color = role === "Competitor" ? "#c76929" : "#3885ae";
+        m.addSource(role, {
+          type: "geojson",
+          data: collection(),
+          cluster: true,
+          clusterRadius: 28,
+          clusterMaxZoom: 14,
+        });
+        m.addLayer({
+          id: role,
+          source: role,
+          type: "circle",
+          paint: {
+            "circle-radius": ["case", ["has", "point_count"], 10, 3.6],
+            "circle-color": color,
+            "circle-stroke-color": "white",
+            "circle-stroke-width": 1,
+          },
+        });
+        m.addLayer({
+          id: role + "-counts",
+          source: role,
+          type: "symbol",
+          filter: ["has", "point_count"],
+          layout: {
+            "text-field": ["to-string", ["get", "point_count_abbreviated"]],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 10,
+            "text-allow-overlap": true,
+          },
+          paint: { "text-color": "#fff" },
+        });
+      }
       m.addLayer({
         id: "markers",
         type: "circle",
@@ -174,6 +210,8 @@ export default function DiscoveryMap(props: Props) {
           "circle-color": [
             "match",
             ["get", "role"],
+            "Hypothetical",
+            "#843bb6",
             "Building",
             "#257853",
             "Selected",
@@ -207,6 +245,17 @@ export default function DiscoveryMap(props: Props) {
         : null;
       if (hit) {
         latest.current.onBuilding(String(hit.properties.site));
+        return;
+      }
+      const cluster =
+        m.getLayer("Competitor") &&
+        m
+          .queryRenderedFeatures(e.point, {
+            layers: ["Competitor", "Complementary"],
+          })
+          .find((f) => f.properties.cluster);
+      if (cluster) {
+        m.easeTo({ center: p, zoom: m.getZoom() + 1.5 });
         return;
       }
       latest.current.onArea({ point: p, radius: latest.current.area.radius });
@@ -248,9 +297,18 @@ export default function DiscoveryMap(props: Props) {
         sites.map((b) => feature(b.geometry, { selected: b.id === building })),
       ),
     );
+    for (const role of ["Competitor", "Complementary"]) {
+      layer(role).setData(
+        collection(
+          (op?.points ?? [])
+            .filter((p) => p.role === role)
+            .map((p) => pt(p.point, {})),
+        ),
+      );
+    }
     layer("markers").setData(
       collection([
-        ...(op?.points ?? []).map((p) => pt(p.point, { role: p.role })),
+        ...(props.pins ?? []).map((p) => pt(p.point, { role: p.role })),
         ...sites.map((b) =>
           pt(b.point, {
             role: b.id === building ? "Selected" : "Building",
@@ -259,7 +317,7 @@ export default function DiscoveryMap(props: Props) {
         ),
       ]),
     );
-  }, [ready, area, result, category, building, vertices]);
+  }, [ready, area, result, category, building, vertices, props.pins]);
   useEffect(() => {
     const b = result?.buildings.find((b) => b.id === building);
     if (b) view.current?.easeTo({ center: b.point, zoom: 17 });
@@ -288,59 +346,61 @@ export default function DiscoveryMap(props: Props) {
       {error && (
         <p>Map rendering is unavailable. Use the area controls to continue.</p>
       )}
-      <div className="map-actions">
-        <button
-          title="Draw boundary"
-          onClick={() => {
-            setDrawing(!drawing);
-            setVertices([]);
-          }}
-        >
-          <Pentagon size={16} />
-          {drawing ? "Cancel" : "Draw area"}
-        </button>
-        {drawing ? (
+      {!props.compact && (
+        <div className="map-actions">
           <button
-            disabled={vertices.length < 3}
-            onClick={() => apply(vertices)}
-          >
-            Use boundary ({vertices.length})
-          </button>
-        ) : (
-          <button
-            title="Analyze visible study area"
+            title="Draw boundary"
             onClick={() => {
-              const bounds = view.current?.getBounds();
-              if (!bounds) return;
-              const [w, s, e, n] = city.bounds,
-                a = Math.max(w, bounds.getWest()),
-                b = Math.max(s, bounds.getSouth()),
-                c = Math.min(e, bounds.getEast()),
-                d = Math.min(n, bounds.getNorth());
-              if (a < c && b < d)
-                apply([
-                  [a, b],
-                  [c, b],
-                  [c, d],
-                  [a, d],
-                ]);
+              setDrawing(!drawing);
+              setVertices([]);
             }}
           >
-            <SquareDashedMousePointer size={16} />
-            Visible area
+            <Pentagon size={16} />
+            {drawing ? "Cancel" : "Draw area"}
           </button>
-        )}
-        <button
-          aria-label="Fullscreen discovery map"
-          onClick={(e) =>
-            document.fullscreenElement
-              ? document.exitFullscreen()
-              : e.currentTarget.closest("section")?.requestFullscreen()
-          }
-        >
-          <Maximize size={16} />
-        </button>
-      </div>
+          {drawing ? (
+            <button
+              disabled={vertices.length < 3}
+              onClick={() => apply(vertices)}
+            >
+              Use boundary ({vertices.length})
+            </button>
+          ) : (
+            <button
+              title="Analyze visible study area"
+              onClick={() => {
+                const bounds = view.current?.getBounds();
+                if (!bounds) return;
+                const [w, s, e, n] = city.bounds,
+                  a = Math.max(w, bounds.getWest()),
+                  b = Math.max(s, bounds.getSouth()),
+                  c = Math.min(e, bounds.getEast()),
+                  d = Math.min(n, bounds.getNorth());
+                if (a < c && b < d)
+                  apply([
+                    [a, b],
+                    [c, b],
+                    [c, d],
+                    [a, d],
+                  ]);
+              }}
+            >
+              <SquareDashedMousePointer size={16} />
+              Visible area
+            </button>
+          )}
+          <button
+            aria-label="Fullscreen discovery map"
+            onClick={(e) =>
+              document.fullscreenElement
+                ? document.exitFullscreen()
+                : e.currentTarget.closest("section")?.requestFullscreen()
+            }
+          >
+            <Maximize size={16} />
+          </button>
+        </div>
+      )}
       <small className="dna-credit">© Overture Maps contributors</small>
     </section>
   );

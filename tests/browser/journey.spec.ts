@@ -194,6 +194,11 @@ test("discovers a business, inspects its building and financial evidence and exp
     page.getByRole("heading", { name: "Why this opportunity?" }),
   ).toBeVisible();
   await page.getByText(/Neighborhood Twins \(/).click();
+  await page.getByRole("button", { name: "Inspect peer maps" }).click();
+  const twins = page.getByRole("dialog", { name: "Neighborhood Twins" });
+  await twins.getByLabel("Peer market").selectOption("1");
+  await expect(twins.locator(".dna-canvas")).toHaveCount(2);
+  await twins.getByLabel("Close dialog").click();
   await page.getByRole("button", { name: "Buildings", exact: true }).click();
   await page.getByLabel("Inspect a structure").selectOption({ index: 1 });
   await expect(page.getByText(/Overture ID/)).toBeVisible();
@@ -261,4 +266,56 @@ test("selects and detects a US city outside the detailed study areas", async ({
   await expect(
     page.getByRole("heading", { name: "Portland, ME" }),
   ).toBeVisible();
+});
+
+test("recalculates and saves a hypothetical competitor in the simulator", async ({
+  page,
+}) => {
+  await page.goto("/?city=round-rock&radius=0.25");
+  await page.getByRole("button", { name: "Market Simulator" }).click();
+  const dialog = page.getByRole("dialog", { name: "Market Simulator" });
+  const row = dialog.getByRole("row").filter({
+    has: page.getByRole("rowheader", { name: "Competitors", exact: true }),
+  });
+  await expect(row).toBeVisible();
+  await dialog.getByRole("button", { name: "Add change" }).click();
+  await dialog.getByRole("button", { name: "Run simulation" }).click();
+  await expect(row.locator("td").last()).toHaveText("+1");
+  await dialog.getByRole("button", { name: "Save scenario" }).click();
+  await dialog.getByLabel("Compare saved scenario").selectOption("0");
+  await expect(dialog.getByText(/Saved site /)).toBeVisible();
+  await dialog.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(row.locator("td").last()).toHaveText("0");
+});
+
+test("simulator reports a failed request and recovers on retry", async ({
+  page,
+}) => {
+  let release: () => void = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    "**/api/simulate",
+    async (route) => {
+      await pending;
+      await route.fulfill({
+        status: 503,
+        json: { error: "Regional dataset unavailable." },
+      });
+    },
+    { times: 1 },
+  );
+  await page.goto("/?city=georgetown");
+  await page.getByLabel("Market Simulator").click();
+  const dialog = page.getByRole("dialog", { name: "Market Simulator" });
+  await expect(dialog.getByRole("status")).toContainText("Calculating");
+  release();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Regional dataset unavailable.",
+  );
+  await dialog.getByRole("button", { name: "Run simulation" }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "Scenario results" }),
+  ).toBeVisible({ timeout: 15000 });
 });

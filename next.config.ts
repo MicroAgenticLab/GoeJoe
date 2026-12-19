@@ -7,6 +7,7 @@ const config: NextConfig = {
     "/discover": ["./public/data/**/*.json*", "./data/**/*.gz"],
     "/api/discover": ["./public/data/**/*.json*", "./data/**/*.gz"],
     "/api/cities": ["./data/us/*.gz"],
+    "/api/simulate": ["./public/data/**/*", "./data/**/reference.json.gz"],
     "/api/explore": ["./public/data/**/*", "./data/**/*.gz"],
   },
   poweredByHeader: false,

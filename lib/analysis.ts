@@ -45,11 +45,33 @@ function cellFor(p: Place) {
   }
   return key;
 }
-function measure(point: XY, category: string, radius: number, detail = false) {
+export type Overlay = {
+  added: Place[];
+  removed: Set<string>;
+  buildings: { point: XY; count: number; footprint: number }[];
+  affected: XY[];
+};
+function measure(
+  point: XY,
+  category: string,
+  radius: number,
+  detail = false,
+  overlay?: Overlay,
+) {
   const db = dataset(),
     km = radius * kmPerMile,
     area = Math.PI * km ** 2,
-    near = db.points.query(point, km);
+    original = db.points.query(point, km);
+  const near = overlay
+    ? original
+        .filter((row) => !overlay.removed.has(row.value.id))
+        .concat(
+          overlay.added.flatMap((value) => {
+            const d = distance(point, [value.x, value.y]);
+            return d <= km ? [{ value, d }] : [];
+          }),
+        )
+    : original;
   let competitors = 0,
     partners = 0,
     commercial = 0,
@@ -122,6 +144,12 @@ function measure(point: XY, category: string, radius: number, detail = false) {
     buildings += v[2];
     footprint += v[3];
     roadKm += v[4];
+  }
+  for (const edit of overlay?.buildings ?? []) {
+    if (distance(point, edit.point) <= km) {
+      buildings += edit.count;
+      footprint += edit.footprint * edit.count;
+    }
   }
   let majorDistance = Infinity,
     roadName: string | null = null;
@@ -220,7 +248,7 @@ function measure(point: XY, category: string, radius: number, detail = false) {
   };
   return { result, nearby: nearby.sort((a, b) => a.distance - b.distance) };
 }
-export function buildReference(category: string, radius: number) {
+function studyCells() {
   const [w, s, e, n] = dataset().meta.bounds;
   return polygonToCells(
     [
@@ -234,7 +262,10 @@ export function buildReference(category: string, radius: number) {
     ],
     8,
     true,
-  )
+  );
+}
+export function buildReference(category: string, radius: number) {
+  return studyCells()
     .map((id) => {
       const [y, x] = cellToLatLng(id);
       return { ...measure([x, y], category, radius).result, id };
@@ -262,8 +293,11 @@ export function analyze(
   weights: number[],
   locations: AnalysisLocation[] = [],
   polygon: XY[] = [],
+  overlay?: Overlay,
+  referenceCategory = category,
 ): Payload {
-  const { rows, samples } = reference(category, radius);
+  const { rows } = reference(category, radius);
+  const { samples } = reference(referenceCategory, radius);
   function scored(r: Result) {
     const components = r.metrics.raw.map((v, i) =>
       v === null || !r.eligible ? null : percentile(samples[i], v),
@@ -276,11 +310,37 @@ export function analyze(
       : null;
   const all = rows
     .filter((r) => !polygonFilter || inside(r.point, polygonFilter))
-    .map(scored);
+    .map((r) => {
+      if (
+        !overlay?.affected.some(
+          (p) => distance(p, r.point) <= radius * kmPerMile,
+        )
+      )
+        return scored(r);
+      return scored({
+        ...measure(r.point, category, radius, false, overlay).result,
+        id: r.id,
+        name: r.name,
+      });
+    });
+  if (overlay?.affected.length) {
+    const indexed = new Set(rows.map((r) => r.id));
+    for (const id of studyCells()) {
+      if (indexed.has(id)) continue;
+      const [lat, lng] = cellToLatLng(id);
+      const point: XY = [lng, lat];
+      if (
+        !overlay.affected.some((p) => distance(p, point) <= radius * kmPerMile)
+      )
+        continue;
+      const result = measure(point, category, radius, false, overlay).result;
+      if (result.eligible) all.push(scored({ ...result, id }));
+    }
+  }
   const zones = rank(all, Math.max(1.15, radius * 0.65));
   const nearby: Payload["nearby"] = [];
   const selected = locations.map((loc, i) => {
-    const item = measure(loc.point, category, radius, i === 0);
+    const item = measure(loc.point, category, radius, i === 0, overlay);
     if (i === 0)
       nearby.push(
         ...["Competitor", "Complementary"].flatMap((role) =>
@@ -292,7 +352,7 @@ export function analyze(
   return {
     zones,
     selected,
-    eligible: all.length,
+    eligible: all.filter((r) => r.eligible).length,
     cells: all.flatMap((r) =>
       r.score === null ? [] : [{ point: r.point, id: r.id, score: r.score }],
     ),
