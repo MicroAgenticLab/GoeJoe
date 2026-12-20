@@ -58,6 +58,7 @@ export default function WorkspaceHeader({
   city,
   active,
   onNavigate,
+  onSimulate,
   scenario,
   compareCount,
   dark,
@@ -65,6 +66,7 @@ export default function WorkspaceHeader({
 }: {
   scenario: { city: string; prefs?: Preferences; point?: XY };
   city: string;
+  onSimulate?: () => void;
   active: Destination;
   onNavigate: (destination: Destination) => void;
   compareCount: number;
@@ -99,7 +101,7 @@ export default function WorkspaceHeader({
           <button
             aria-label="Market Simulator"
             aria-haspopup="dialog"
-            onClick={() => setSimulating(true)}
+            onClick={onSimulate ?? (() => setSimulating(true))}
           >
             <FlaskConical size={16} />
             <span className="nav-full">Simulator</span>

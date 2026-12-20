@@ -10,7 +10,7 @@ GeoJeo helps entrepreneurs compare local markets, investigate mapped business lo
 | City names shared by multiple states | Search **Portland Maine** and choose **Portland, ME**. Then search **Portland Oregon**. | The two choices have distinct state labels and URLs. Reloading a selected URL restores that locality. |
 | Location detection | Open **Choose city → Detect my city**. Allow the browser location prompt. To reproduce Miami in Chrome, set longitude **−80.1918**, latitude **25.7617** in DevTools’ **Sensors → Location** override first. | In Miami, the matching boundary selects **Miami, FL**. Outside a mapped locality, a nearby same-state suggestion requires confirmation. Denying permission leaves manual search available. |
 | Cross-city navigation | From Miami, open **Discover Opportunities**. | Miami stays selected. The citywide evidence panel shows any qualifying gaps or explains that the peer threshold was not met. [Direct link](https://geojeo.vercel.app/discover?city=miami) |
-| Detailed Market DNA | Open the [Austin discovery workspace](https://geojeo.vercel.app/discover?city=austin). Keep the default study center and **1 mi** radius. Press the green **Discover opportunities** button. | The evidence identifies **16 mapped bakeries**, **39.6 expected**, and **8 peer areas**. Open **Neighborhood Twins** to inspect the underlying comparisons. |
+| Detailed Market DNA | Open the [Austin discovery workspace](https://geojeo.vercel.app/discover?coverage=study&city=austin). Keep the default study center and **1 mi** radius. Press the green **Discover opportunities** button. | The evidence identifies **16 mapped bakeries**, **39.6 expected**, and **8 peer areas**. Open **Neighborhood Twins** to inspect the underlying comparisons. |
 | Physical and financial evidence | In Austin's result, open **Buildings**, choose a structure, then open **Costs**. Expand the local worksheet or scenario comparison. | The map selects a real footprint. The panel shows its Overture ID, mapped food-service evidence, and verification needs. Costs include a source-linked benchmark. A full itemized capital total requires all expense inputs, a reserve duration, and contingency. |
 | Save and export | Click **Save**, reopen the saved opportunity, then **Report & exports → JSON**. Try **Print / PDF** as well. | The same browser restores the saved plan. JSON includes the dataset release, peer evidence, financial assumptions and due diligence. The print dialog supports saving a PDF. |
 | Responsive navigation | Set the viewport to **390 × 844**, switch between Explore and Discover, then toggle the theme. | The primary controls remain reachable, the selected city persists across workspaces and the theme follows the user. |
@@ -37,7 +37,7 @@ npm start -- --hostname 127.0.0.1 --port 43170
 
 Check that the terminal identifies this project as `geojeo@1.0.0` and reports `Ready`. The browser header should say **GeoJeo**. If the terminal reports `EADDRINUSE`, another process owns the port. Run `npm start -- --hostname 127.0.0.1 --port 43171` and open [GeoJeo on port 43171](http://127.0.0.1:43171/).
 
-Open [local Explore](http://127.0.0.1:43170/) or [local Austin discovery](http://127.0.0.1:43170/discover?city=austin). Port **43170** is intentional. For development, stop the production server and run `npm run dev -- --hostname 127.0.0.1 --port 43170`. If the port is already in use, choose a free port and update the browser URL to match.
+Open [local Explore](http://127.0.0.1:43170/) or [local Austin discovery](http://127.0.0.1:43170/discover?coverage=study&city=austin). Port **43170** is intentional. For development, stop the production server and run `npm run dev -- --hostname 127.0.0.1 --port 43170`. If the port is already in use, choose a free port and update the browser URL to match.
 
 ### Quick API checks
 
@@ -54,7 +54,17 @@ curl -fsS -X POST http://127.0.0.1:43170/api/discover \
 
 The first response lists Miami, FL. The second returns city ID `miami` and `exact: true`. The third includes the study area, peer comparisons, opportunities, and structures for release `2026-11-18.0`. Device location requires HTTPS or localhost and browser permission. A blocked street tile service can leave the national map background blank while the data panels and search remain usable.
 
-## Explore a market
+## Check citywide and outskirts coverage
+
+Choose a city in Explore or Discover. **City and outskirts** includes mapped businesses across the whole 2024 Census locality and a five-kilometer exterior band, which can include neighboring municipalities. The green outline is the city boundary. Use **Coverage → City limits** or **Outskirts only** to inspect either separately. The City market profile and peer-locality evidence always describe the municipal boundary. County employer totals have their own geography.
+
+1. Open [Austin](https://geojeo.vercel.app/?city=austin), choose a business type and compare the three coverage settings. The combined business count equals the city count plus the outskirts count.
+2. Select an outer map dot or **Market area** option to see the observed count and the expected count based on the selected coverage area's business mix. The list includes every occupied grid cell, sorted by the difference between expected and observed counts.
+3. Open **Simulator** to model a net opening or closure for the selected scope or cell. **Open central study area** accesses the higher-detail road, building and site scoring tools for Austin, Round Rock and Georgetown. **View whole city** returns to the full footprint.
+
+To regenerate the nationwide area data, prepare the source partitions and Census polygons with `scripts/us_place_markets.py` and its existing Census prerequisites. Run `.venv/bin/python scripts/city_market_areas.py` and `.venv/bin/python scripts/city_market_areas.py --outskirts`. Each run publishes content-addressed state files and a manifest with the pinned release. Municipal counts are reconciled against the city profiles for every locality and category. Localities without a matched polygon show county context only.
+
+## Explore a central study area
 
 1. Select a business and a radius between 0.25 and 5 miles.
 2. Choose **Find opportunities** to rank eligible grid cells. Click a numbered map marker or a ranked row to select its center.
@@ -64,11 +74,11 @@ The first response lists Miami, FL. The second returns city ID `miami` and `exac
 
 ## Review the Market Simulator and Neighborhood Twins
 
-1. Open [Round Rock Explore](https://geojeo.vercel.app/?city=round-rock&radius=0.25), select a ranked site and open **Simulator** in the primary navigation. The baseline inherits the site, category, weights and radius.
+1. Open [Round Rock Explore](https://geojeo.vercel.app/?coverage=study&city=round-rock&radius=0.25), select a ranked site and open **Simulator** in the primary navigation. The baseline inherits the site, category, weights and radius.
 2. Choose **Open competing businesses**, leave the count at one and use the study center. Select **Add change → Run simulation**. The competition count increases by one. A percentile or rounded score can stay the same. Use **Before** and **Scenario map** to inspect the geographic changes.
 3. Try closing a mapped competitor or adding a complementary business. For residential and commercial developments, enter a building count and footprint per building in square meters. Both model physical development. For a category comparison, select a new category, add the change and run it against the original category’s fixed reference.
 4. Expand **Updated opportunity rankings**, then **Save scenario** and compare it from the saved-run selector. **Undo** edits the draft, **Run simulation** calculates it, and **Reset** restores the baseline. JSON preserves inputs, release and results. CSV and Print / PDF summarize the comparison. Saved scenarios are local to the browser and study city.
-5. In Austin Discover, run the default search. Open **Neighborhood Twins → Inspect peer maps** and change the peer. Compare observed businesses, business mix, road and building densities, classification coverage and the expected count implied by that peer.
+5. In Austin Discover, open **Open central study area** and run the default search. Open **Neighborhood Twins → Inspect peer maps** and change the peer. Compare observed businesses, business mix, road and building densities, classification coverage and the expected count implied by that peer.
 
 To verify a simulation directly, run this against your local production server. The response contains the original and simulated site, updated rankings, mapped comparison points, tile revision and Overture release. For this request, `after.metrics.competitors` exceeds `before.metrics.competitors` by one.
 
@@ -78,7 +88,7 @@ curl -fsS http://127.0.0.1:43170/api/simulate \
   -d '{"city":"round-rock","category":"coffee_shop","target":"coffee_shop","point":[-97.679,30.509],"radius":0.25,"weights":[30,25,20,15,10],"edits":[{"kind":"competitor","point":[-97.679,30.509],"count":1,"footprint":200}]}'
 ```
 
-The simulator operates in the three published regional study areas. It applies hypothetical changes in memory and recalculates affected H3 candidates, including newly eligible cells. Population, traffic, rent, revenue and demand projections are outside this model. Regional scoring and peer comparisons use the pinned Overture release.
+The detailed site simulator operates in the three published regional study areas. It applies hypothetical changes in memory and recalculates affected H3 candidates, including newly eligible cells. Population, traffic, rent, revenue and demand projections are outside this model. Regional scoring and peer comparisons use the pinned Overture release.
 
 ## Regional data
 
@@ -144,7 +154,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Vitest covers the analysis engine, source data, nationwide city selection, boundary detection, building-pin invariants, and finance. Playwright starts a local production server on port **3148** and exercises eight browser journeys. To use installed Google Chrome, run `GEOINTEL_CHROME_CHANNEL=chrome npm run test:e2e`. To test the deployed build, run `GEOINTEL_TEST_URL=https://geojeo.vercel.app npm run test:e2e` after installing Chromium. On Linux systems missing browser libraries, Playwright provides `npx playwright install --with-deps chromium`.
+Vitest covers the analysis engine, source data, nationwide city selection, boundary detection, building-pin invariants, and finance. Playwright starts a local production server on port **3148** and exercises ten browser journeys. To use installed Google Chrome, run `GEOINTEL_CHROME_CHANNEL=chrome npm run test:e2e`. To test the deployed build, run `GEOINTEL_TEST_URL=https://geojeo.vercel.app npm run test:e2e` after installing Chromium. On Linux systems missing browser libraries, Playwright provides `npx playwright install --with-deps chromium`.
 
 Optional Python verification uses the project's extraction environment:
 
@@ -190,3 +200,18 @@ On the included Austin extract, a warm one-mile point analysis took 21.2 ms at t
 The core engineering choice is to separate exploration from measurement. Explore reweights precomputed, release-specific H3 metrics across eligible cells. Point analysis queries the underlying records at the exact selected coordinates. Both paths share classification rules and metric definitions. This keeps interactive ranking fast and preserves the ability to inspect the individual records behind a site's score.
 
 The repository includes the regional snapshot, its validator, the extraction pipeline, browser screenshots, executable tests and reproducible performance measurements.
+
+## Review the interactive 3D buildings
+
+![Austin building footprints extruded by height with business relationships highlighted](docs/screenshots/buildings-3d.png)
+
+1. Open Austin, Round Rock or Georgetown in Explore or Discover. On a first visit the camera tilts to 57° with a −25° bearing. The initial city view retains the full market extent. Select a market area and choose **Street view** to inspect real building footprints at neighborhood scale.
+2. Click an extruded structure or choose **Building controls → Inspect visible building**. The panel identifies the Overture parent building, any selected part, footprint area, mapped occupants, height provenance and screening evidence. **Analyze location** opens the associated market area or study point. **Save building**, **Compare building** and **Export report** operate on the identified footprint.
+3. Switch between **2D** and **3D** without changing the analysis. The browser remembers the mode. The camera controls support rotation, pitch and fullscreen. Disable **Illustrative heights** to show only mapped heights and floor-based estimates.
+4. In central Austin Discover, run the bakery analysis and choose a structure in the Buildings tab. The selected building is highlighted on the 3D map. Screened food-service candidates have a dashed footprint outline. The panel names the relationship for the selected business category.
+
+The full-city building layer covers the bounding extents of the three published Texas markets and their five-kilometer outskirts. The other U.S. localities retain 2D city and outskirts analysis. WebGL rendering depends on device support. Mapped occupants indicate recorded activity. Vacancy, usable unit area, accessibility and permitted use require independent verification.
+
+The pipeline inspects the pinned Overture Buildings and BuildingPart GeoParquet schema. A mapped height is the vertical **span**. Extrusion top equals base plus span. The base uses mapped minimum height, otherwise the minimum floor times 3.2 m where available, otherwise ground level. Missing spans use above-ground floors times 3.2 m, then an optional illustrative 4 m. The display assumptions and role colors are configurable in [building-display.json](config/building-display.json). Height assumptions do not enter scoring or capital estimates. [Overture building schema](https://docs.overturemaps.org/schema/reference/buildings/building/) · [Building parts](https://docs.overturemaps.org/schema/reference/buildings/building_part/)
+
+To reproduce the models, install the extraction requirements, prepare the regional discovery snapshots, and run `.venv/bin/python scripts/city_models.py` from the project root. The script spatially joins mapped establishments to parent footprints, omits underground features, replaces a parent with its valid parts when present, and publishes revisioned zoom-14 vector tiles and a coverage manifest. MapLibre requests tiles for the visible viewport and overzooms them at street scale.

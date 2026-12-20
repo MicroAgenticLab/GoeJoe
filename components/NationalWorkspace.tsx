@@ -1,23 +1,60 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Compass, Bookmark, Fingerprint } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, useMemo } from "react";
+import {
+  Compass,
+  Bookmark,
+  Fingerprint,
+  Target,
+  PanelRightClose,
+  PanelRightOpen,
+  SlidersHorizontal,
+  GitCompareArrows,
+  Printer,
+  Share2,
+} from "lucide-react";
 import WorkspaceHeader, { useWorkspaceTheme } from "./WorkspaceHeader";
+import type { MultiPolygon } from "geojson";
+import type { CityArea } from "@/lib/city-areas";
+import { workspaceLink, type Preferences } from "@/lib/workspace-link";
+import { scopedAreas, type AreaScope } from "@/lib/area-scope";
+import { distance } from "@/lib/spatial";
+import { Dialog } from "./Dialog";
 import NationalMap from "./NationalMap";
 import USCityPicker from "./USCityPicker";
 import type { USCity, countyMarket, cityMarket } from "@/lib/us-cities";
 type Market = ReturnType<typeof countyMarket>;
-type Entry = { id: string; name: string; county: string; total: number | null };
+type Entry = {
+  id: string;
+  name: string;
+  county: string;
+  total: number | null;
+  scope?: string;
+  mapped?: number;
+  business?: string;
+  observed?: number;
+  query?: string;
+};
 export default function NationalWorkspace({
   city,
   profile,
   market,
   discover,
+  outline,
+  areas: municipalAreas,
+  fringe,
+  detailed,
+  prefs,
 }: {
   city: USCity;
   profile: ReturnType<typeof cityMarket>;
   market: Market;
   discover: boolean;
+  outline: MultiPolygon | null;
+  areas: CityArea[];
+  fringe: CityArea[];
+  detailed: boolean;
+  prefs?: Preferences;
 }) {
   const router = useRouter(),
     { dark, toggleTheme } = useWorkspaceTheme(),
@@ -25,7 +62,101 @@ export default function NationalWorkspace({
     [saved, setSaved] = useState<Entry[]>([]),
     [compared, setCompared] = useState<Entry[]>([]),
     [msg, setMsg] = useState("");
+  const params = useSearchParams();
+  const category = Math.max(
+    0,
+    profile?.counts.findIndex(
+      (c) => c.key === (params.get("category") ?? prefs?.category),
+    ) ?? 0,
+  );
+  const [drawer, setDrawer] = useState(true),
+    [filters, setFilters] = useState(true);
+  const [simulator, openSimulator] = useState(false),
+    [change, setChange] = useState(1);
+  const requestedScope = params.get("scope");
+  const scope: AreaScope =
+    requestedScope === "municipal" || requestedScope === "outskirts"
+      ? requestedScope
+      : "combined";
+  function changeView(changes: Record<string, string | null>) {
+    const url = new URL(window.location.href);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null) url.searchParams.delete(k);
+      else url.searchParams.set(k, v);
+    }
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }
+  const areas = useMemo(
+    () => scopedAreas(municipalAreas, fringe, scope),
+    [municipalAreas, fringe, scope],
+  );
+  const selectedIndex = areas.findIndex(
+    (a) => a[0] + "," + a[1] === params.get("cell"),
+  );
+  const selected = selectedIndex < 0 ? null : selectedIndex;
+  function select(index: number | null) {
+    const a = index === null ? undefined : areas[index];
+    changeView({ cell: a ? a[0] + "," + a[1] : null });
+  }
+  const scopeTotal = areas.reduce((n, a) => n + a[4], 0),
+    scopeCount = areas.reduce((n, a) => n + a[5 + category], 0);
+  const scopeName =
+    scope === "combined"
+      ? "City and outskirts"
+      : scope === "municipal"
+        ? "City limits"
+        : "Outskirts only";
+  const concept = profile?.counts[category];
+  const area = selected === null ? null : areas[selected];
+  const ranked = useMemo(
+    () =>
+      areas
+        .map((a, index) => {
+          const dx =
+              (a[2] - city.point[0]) *
+              Math.cos((city.point[1] * Math.PI) / 180),
+            dy = a[3] - city.point[1];
+          const direction = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
+            (Math.round((Math.atan2(dx, dy) * 4) / Math.PI) + 8) % 8
+          ];
+          const km = distance(city.point, [a[2], a[3]]);
+          const expected = scopeTotal ? (a[4] * scopeCount) / scopeTotal : 0;
+          return {
+            index,
+            label:
+              km.toFixed(1) +
+              " km " +
+              direction +
+              " · " +
+              a[3].toFixed(3) +
+              ", " +
+              a[2].toFixed(3),
+            gap: expected - a[category + 5],
+          };
+        })
+        .sort((a, b) => b.gap - a.gap || a.index - b.index),
+    [areas, city, scopeTotal, scopeCount, category],
+  );
+  const topAreas = useMemo(
+    () =>
+      ranked
+        .filter((r) => r.gap > 0)
+        .slice(0, 6)
+        .map((r) => r.index),
+    [ranked],
+  );
+  const observed = area ? area[5 + category] : profile ? scopeCount : undefined;
+  const total = area ? area[4] : scopeTotal;
+  const validChange =
+    Number.isInteger(change) && observed !== undefined && change >= -observed;
   const page = discover ? "/discover" : "/";
+  const studyLink = discover
+    ? "/discover?coverage=study&city=" + city.id
+    : workspaceLink(city.id, {
+        category: concept?.key ?? "coffee_shop",
+        radius: prefs?.radius ?? 1,
+        weights: prefs?.weights ?? [30, 25, 20, 15, 10],
+      });
   useEffect(() => {
     for (const [key, set] of [
       ["saved", setSaved],
@@ -42,14 +173,26 @@ export default function NationalWorkspace({
       set = key === "saved" ? setSaved : setCompared;
     const entry = {
       id: city.id,
+      query: new URLSearchParams({
+        ...Object.fromEntries(params),
+        city: city.id,
+      }).toString(),
       name: city.name + ", " + city.state,
       county: market.county?.name ?? "",
       total: market.county?.total ?? null,
+      scope: area
+        ? scopeName + " · " + area[3].toFixed(3) + ", " + area[2].toFixed(3)
+        : scopeName,
+      mapped: profile ? total : undefined,
+      business: concept?.key.replaceAll("_", " "),
+      observed,
     };
-    const next = [entry, ...before.filter((e) => e.id !== city.id)].slice(
-      0,
-      key === "saved" ? 50 : 4,
-    );
+    const next = [
+      entry,
+      ...before.filter(
+        (e) => e.id !== city.id || (e.query && e.query !== entry.query),
+      ),
+    ].slice(0, key === "saved" ? 50 : 4);
     try {
       localStorage.setItem("geojeo:us:" + key, JSON.stringify(next));
       set(next);
@@ -61,7 +204,11 @@ export default function NationalWorkspace({
   return (
     <>
       <WorkspaceHeader
-          scenario={{city:city.id}}
+        scenario={{ city: city.id }}
+        onSimulate={() => {
+          setChange(1);
+          openSimulator(true);
+        }}
         city={city.name}
         dark={dark}
         toggleTheme={toggleTheme}
@@ -77,12 +224,17 @@ export default function NationalWorkspace({
           if (k === "explore" || k === "discover") {
             setPanel("");
             router.push(
-              (k === "discover" ? "/discover" : "/") + "?city=" + city.id,
+              (k === "discover" ? "/discover" : "/") +
+                "?" +
+                new URLSearchParams({
+                  city: city.id,
+                  ...Object.fromEntries(params),
+                }),
             );
           } else setPanel(k);
         }}
       />
-      <main className="national-workspace">
+      <main className="national-workspace market-station">
         <div className="station-toolbar">
           <div className="toolbar-title">
             {discover ? <Fingerprint size={18} /> : <Compass size={18} />}
@@ -92,141 +244,391 @@ export default function NationalWorkspace({
               onSelect={(id) => router.push(page + "?city=" + id)}
             />
           </div>
+          <div className="actions">
+            <button
+              className="outline"
+              aria-label="Save city"
+              onClick={() => add("saved")}
+            >
+              <Bookmark size={14} />
+              <span>Save</span>
+            </button>
+            <button
+              className="outline"
+              aria-label="Compare city"
+              onClick={() => add("compare")}
+            >
+              <GitCompareArrows size={14} />
+              <span>Compare</span>
+            </button>
+            <button
+              className="outline"
+              aria-label="Print report"
+              onClick={() => window.print()}
+            >
+              <Printer size={14} />
+              <span>Print</span>
+            </button>
+            <button
+              className="outline"
+              aria-label="Share workspace"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(location.href);
+                  setMsg("Workspace link copied.");
+                } catch {
+                  setMsg(location.href);
+                }
+              }}
+            >
+              <Share2 size={14} />
+              <span>Share</span>
+            </button>
+          </div>{" "}
         </div>
-        <section className="national-grid">
-          <NationalMap city={city} />
-          <aside className="national-card">
-            <h2>
-              {city.name}, {city.state}
-            </h2>
-            <p>
-              {city.stateName} · {city.kind}
+        <section className="overview area-explorer market-overview">
+          <div className="overview-top">
+            <div>
+              <Target size={16} />
+              <small>Location overview</small>
+              <h2>
+                {city.name}, {city.state}
+              </h2>
+            </div>{" "}
+            <p aria-live="polite">
+              <strong>
+                {observed?.toLocaleString()} {concept?.key.replaceAll("_", " ")}{" "}
+                businesses
+              </strong>{" "}
+              among {total?.toLocaleString()} mapped places
+              {area ? " in this area" : " in " + scopeName.toLowerCase()}.
             </p>
-            {profile && (
-              <section className="city-market-profile">
-                <h3>City market profile</h3>
-                <p>
-                  {profile.total.toLocaleString()} mapped places inside the
-                  locality boundary · Overture {profile.release}
-                </p>
-                <details open={!discover}>
-                  <summary>Business counts</summary>
-                  <div className="city-counts">
-                    {profile.counts.map((c) => (
-                      <div key={c.key}>
-                        <span>{c.key.replaceAll("_", " ")}</span>
-                        <b>{c.count.toLocaleString()}</b>
-                      </div>
-                    ))}
-                  </div>
-                </details>
-                {discover && (
+          </div>
+        </section>
+        <div className="market-filters">
+          <button
+            className="outline"
+            aria-label="Toggle controls"
+            aria-expanded={filters}
+            onClick={() => setFilters(!filters)}
+          >
+            <SlidersHorizontal size={16} />
+          </button>
+          {profile && (
+            <section
+              className="area-explorer market-settings"
+              hidden={!filters}
+            >
+              <label>
+                Coverage
+                <select
+                  aria-label="Coverage"
+                  value={scope}
+                  onChange={(e) => {
+                    changeView({ scope: e.target.value, cell: null });
+                  }}
+                >
+                  <option value="combined">City and outskirts</option>
+                  <option value="municipal">City limits</option>
+                  <option value="outskirts">Outskirts only</option>
+                </select>
+              </label>
+
+              <label>
+                Business type
+                <select
+                  aria-label="Business type"
+                  value={category}
+                  onChange={(e) =>
+                    changeView({
+                      category: profile.counts[+e.target.value].key,
+                    })
+                  }
+                >
+                  {profile.counts.map((c, i) => (
+                    <option key={c.key} value={i}>
+                      {c.key.replaceAll("_", " ")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Market area
+                <select
+                  aria-label="Market area"
+                  value={selected ?? ""}
+                  onChange={(e) =>
+                    select(e.target.value === "" ? null : +e.target.value)
+                  }
+                >
+                  <option value="">{scopeName}</option>
+                  {ranked.map((r) => (
+                    <option key={r.index} value={r.index}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </section>
+          )}
+          {detailed && (
+            <a className="outline study-access" href={studyLink}>
+              Open central study area
+            </a>
+          )}
+        </div>
+        <section
+          className={"national-grid market-grid" + (drawer ? "" : " collapsed")}
+        >
+          <div className="market-map">
+            <NationalMap
+              city={city}
+              outline={outline}
+              areas={areas}
+              topAreas={topAreas}
+              concept={concept?.key ?? "coffee_shop"}
+              category={category}
+              selected={selected}
+              onSelect={select}
+            />
+          </div>
+          <aside className="national-card market-drawer">
+            <div className="panel-title">
+              <Target size={16} />
+              <h2>Ranked market areas</h2>
+              <button
+                className="iconbtn"
+                aria-label="Toggle results"
+                aria-expanded={drawer}
+                onClick={() => setDrawer(!drawer)}
+              >
+                {drawer ? (
+                  <PanelRightClose size={16} />
+                ) : (
+                  <PanelRightOpen size={16} />
+                )}
+              </button>
+            </div>
+            {drawer && (
+              <div className="market-drawer-body">
+                {profile && (
                   <>
-                    <h3>Citywide opportunity evidence</h3>
-                    {profile.opportunities.length ? (
-                      profile.opportunities.map((o) => (
-                        <details key={o.key} open>
-                          <summary>
-                            {o.key.replaceAll("_", " ")} ·{" "}
-                            {Math.round(o.gap * 100)}% below peers
-                          </summary>
-                          <p>
-                            {o.observed} observed within the boundary,{" "}
-                            {o.expected.toFixed(1)} expected from{" "}
-                            {o.peers.length} peer localities.
-                          </p>
-                          {o.peers.map((p) => (
-                            <p key={p.id}>
-                              <a href={"/discover?city=" + p.id}>
-                                {p.city}, {p.state}
-                              </a>{" "}
-                              · {p.count} observed
-                            </p>
-                          ))}
-                        </details>
-                      ))
-                    ) : (
-                      <p>
-                        No consistent citywide gap met the evidence threshold
-                        for coffee shops or bakeries.
-                      </p>
+                    <small>Ranked by expected minus observed businesses</small>
+                    <div className="rankings">
+                      {ranked
+                        .filter((r) => r.gap > 0)
+                        .slice(0, 6)
+                        .map((r, i) => (
+                          <button
+                            key={r.index}
+                            className={
+                              "rank " +
+                              (i === 0 ? "leading " : "") +
+                              (selected === r.index ? "picked" : "")
+                            }
+                            onClick={() => select(r.index)}
+                          >
+                            <span className="rank-index">{i + 1}</span>
+                            <span className="rank-content">
+                              <strong>
+                                {r.label.split(" · ")[0]} of city center
+                              </strong>
+                              <small>
+                                {areas[r.index][5 + category]} observed ·{" "}
+                                {(areas[r.index][5 + category] + r.gap).toFixed(
+                                  1,
+                                )}{" "}
+                                expected
+                              </small>
+                            </span>
+                          </button>
+                        ))}
+                    </div>
+                    {!ranked.some((r) => r.gap > 0) && (
+                      <p>No area is below the selected market mix.</p>
                     )}
                   </>
                 )}
-              </section>
-            )}
-            {!profile && (
-              <p>
-                A matching 2024 locality boundary is unavailable for this
-                Gazetteer entry.
-              </p>
-            )}
-            <h3>County market comparison</h3>
-            <p>
-              {market.county?.name ?? "County unassigned"} · 2023 County
-              Business Patterns
-            </p>
-            <p>
-              {market.county?.total?.toLocaleString() ?? "Unreported"} employer
-              establishments. Figures describe the county containing the city
-              reference point. Cities can span several counties.
-            </p>
-            {market.industries.map((i) => (
-              <div key={i.name}>
-                <b>{i.name}</b>
+                {area && scopeTotal > 0 && (
+                  <p>
+                    The selected coverage area’s business mix would imply{" "}
+                    {((area[4] * scopeCount) / scopeTotal).toFixed(1)} in an
+                    area with this many places.
+                  </p>
+                )}
+                <details>
+                  <summary>How areas are compared</summary>
+                  <p>
+                    Areas are 0.025° grid cells. Counts use individual locations
+                    within the selected coverage. Each dot marks the average
+                    location of mapped places in its cell. The list orders areas
+                    by the difference between expected and observed counts.
+                    Distances and compass directions use the city’s Census
+                    reference point. A count difference alone does not establish
+                    demand.
+                  </p>
+                </details>
                 <p>
-                  {i.observed ?? "Unreported"} local ·{" "}
-                  {i.expected?.toFixed(1) ?? "Insufficient data"} expected
-                  across {i.peers} comparable counties.
+                  {areas.length.toLocaleString()} areas with mapped places in
+                  this selection. Outskirts extend 5 km (3.1 mi) beyond the
+                  mapped city boundary. Select a dot or choose an area to
+                  inspect its business mix.
                 </p>
+                <p>
+                  {city.stateName} · {city.kind}
+                </p>
+                {profile && (
+                  <section className="city-market-profile">
+                    <h3>City market profile</h3>
+                    <p>
+                      {profile.total.toLocaleString()} mapped places inside the
+                      locality boundary · Overture {profile.release}
+                    </p>
+                    <details open={!discover}>
+                      <summary>Business counts</summary>
+                      <div className="city-counts">
+                        {profile.counts.map((c) => (
+                          <div key={c.key}>
+                            <span>{c.key.replaceAll("_", " ")}</span>
+                            <b>{c.count.toLocaleString()}</b>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                    {discover && (
+                      <>
+                        <h3>Peer evidence within city limits</h3>
+                        {profile.opportunities.length ? (
+                          profile.opportunities.map((o) => (
+                            <details key={o.key} open>
+                              <summary>
+                                {o.key.replaceAll("_", " ")} ·{" "}
+                                {Math.round(o.gap * 100)}% below peers
+                              </summary>
+                              <p>
+                                {o.observed} observed within the boundary,{" "}
+                                {o.expected.toFixed(1)} expected from{" "}
+                                {o.peers.length} peer localities.
+                              </p>
+                              {o.peers.map((p) => (
+                                <p key={p.id}>
+                                  <a href={"/discover?city=" + p.id}>
+                                    {p.city}, {p.state}
+                                  </a>{" "}
+                                  · {p.count} observed
+                                </p>
+                              ))}
+                            </details>
+                          ))
+                        ) : (
+                          <p>
+                            No consistent citywide gap met the evidence
+                            threshold for coffee shops or bakeries.
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </section>
+                )}
+                {!profile && (
+                  <p>
+                    A matching 2024 locality boundary is unavailable for this
+                    Gazetteer entry.
+                  </p>
+                )}
+                <h3>County market comparison</h3>
+                <p>
+                  {market.county?.name ?? "County unassigned"} · 2023 County
+                  Business Patterns
+                </p>
+                <p>
+                  {market.county?.total?.toLocaleString() ?? "Unreported"}{" "}
+                  employer establishments. Figures describe the county
+                  containing the city reference point. Cities can span several
+                  counties.
+                </p>
+                {market.industries.map((i) => (
+                  <div key={i.name}>
+                    <b>{i.name}</b>
+                    <p>
+                      {i.observed ?? "Unreported"} local ·{" "}
+                      {i.expected?.toFixed(1) ?? "Insufficient data"} expected
+                      across {i.peers} comparable counties.
+                    </p>
+                  </div>
+                ))}
+                <details>
+                  <summary>Coverage and sources</summary>
+                  <p>
+                    Peer counties have similar employer establishment totals.
+                    Expected counts scale the median reported industry share to
+                    this county. Missing counts stay unknown. Detailed
+                    neighborhood and building screening is available in Austin,
+                    Round Rock and Georgetown.
+                  </p>
+                  <a href="https://www.census.gov/programs-surveys/cbp.html">
+                    County Business Patterns
+                  </a>{" "}
+                  ·{" "}
+                  <a href="https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html">
+                    Census Gazetteer
+                  </a>
+                </details>
               </div>
-            ))}
-            <details>
-              <summary>Coverage and sources</summary>
-              <p>
-                Peer counties have similar employer establishment totals.
-                Expected counts scale the median reported industry share to this
-                county. Missing counts stay unknown. Detailed neighborhood and
-                building screening is available in Austin, Round Rock and
-                Georgetown.
-              </p>
-              <a href="https://www.census.gov/programs-surveys/cbp.html">
-                County Business Patterns
-              </a>{" "}
-              ·{" "}
-              <a href="https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html">
-                Census Gazetteer
-              </a>
-            </details>
-            <div className="actions">
-              <button className="outline" onClick={() => add("saved")}>
-                <Bookmark size={14} />
-                Save city
-              </button>
-              <button className="outline" onClick={() => add("compare")}>
-                Compare city
-              </button>
-              <button className="outline" onClick={() => window.print()}>
-                Print
-              </button>
-            </div>
+            )}
           </aside>
         </section>
+        {simulator && (
+          <Dialog title="Market Simulator" onClose={() => openSimulator(false)}>
+            <h3>
+              {city.name} · {area ? "Selected market area" : scopeName}
+            </h3>
+            {observed === undefined ? (
+              <p>Mapped business counts are unavailable for this locality.</p>
+            ) : (
+              <>
+                <p>
+                  Model an opening or closure using the observed count of{" "}
+                  {concept?.key.replaceAll("_", " ")} businesses. Select a
+                  different area or business type in Explore.
+                </p>
+                <label>
+                  Net businesses added (negative for closures)
+                  <input
+                    type="number"
+                    step="1"
+                    min={-observed}
+                    value={Number.isFinite(change) ? change : ""}
+                    onChange={(e) => setChange(e.target.valueAsNumber)}
+                  />
+                </label>
+                <p aria-live="polite">
+                  {validChange
+                    ? "Observed " +
+                      observed +
+                      " → simulated " +
+                      (observed + change)
+                    : "Enter a whole number that leaves at least zero businesses."}
+                </p>
+              </>
+            )}
+            {detailed && (
+              <a href={studyLink}>Open detailed central study area</a>
+            )}
+          </Dialog>
+        )}
         {msg && <p role="status">{msg}</p>}
         {panel && (
-          <section className="national-card" aria-label={panel}>
-            <div className="station-toolbar">
-              <h2>
-                {panel === "about"
-                  ? "About the data"
-                  : panel === "saved"
-                    ? "Saved cities"
-                    : "Compare cities"}
-              </h2>
-              <button className="outline" onClick={() => setPanel("")}>
-                Close
-              </button>
-            </div>
+          <Dialog
+            title={
+              panel === "about"
+                ? "About the data"
+                : panel === "saved"
+                  ? "Saved cities"
+                  : "Compare cities"
+            }
+            onClose={() => setPanel("")}
+          >
             {panel === "about" ? (
               <p>
                 City and state selection uses Census places and county
@@ -235,16 +637,25 @@ export default function NationalWorkspace({
               </p>
             ) : (panel === "saved" ? saved : compared).length ? (
               (panel === "saved" ? saved : compared).map((e) => (
-                <p key={e.id}>
-                  <a href={page + "?city=" + e.id}>{e.name}</a> · {e.county} ·{" "}
-                  {e.total?.toLocaleString() ?? "Unknown"} employer
-                  establishments
+                <p key={e.query ?? e.id}>
+                  <a href={page + "?" + (e.query ?? "city=" + e.id)}>
+                    {e.name}
+                  </a>{" "}
+                  · {e.county} · {e.total?.toLocaleString() ?? "Unknown"}{" "}
+                  employer establishments
+                  {e.mapped !== undefined && (
+                    <small>
+                      {" "}
+                      · {e.scope} · {e.mapped.toLocaleString()} mapped places ·{" "}
+                      {e.observed} {e.business} businesses
+                    </small>
+                  )}
                 </p>
               ))
             ) : (
               <p>Add a city to see it here.</p>
             )}
-          </section>
+          </Dialog>
         )}
       </main>
     </>

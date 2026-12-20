@@ -1,5 +1,11 @@
+import { cityAreas } from "@/lib/city-areas";
 import NationalWorkspace from "@/components/NationalWorkspace";
-import { usCity, countyMarket, cityMarket } from "@/lib/us-cities";
+import {
+  usCity,
+  countyMarket,
+  cityMarket,
+  placeOutline,
+} from "@/lib/us-cities";
 import Workspace from "@/components/discover/DiscoveryWorkspace";
 import { availableCities, withCity } from "@/lib/region";
 import { metadata as manifest, asset } from "@/lib/data";
@@ -13,14 +19,23 @@ export default async function DiscoverPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const id = (await searchParams).city;
-  if (typeof id === "string" && !availableCities().some((c) => c.id === id)) {
+  const q = await searchParams;
+  const id = q.city ?? "austin";
+  const detailed = availableCities().some((c) => c.id === id);
+  if (
+    typeof id === "string" &&
+    (!detailed || (q.coverage !== "study" && !q.area && !q.run))
+  ) {
     const city = usCity(id);
     if (city)
       return (
         <NationalWorkspace
           key={id}
           city={city}
+          outline={placeOutline(city)}
+          areas={cityAreas(city)}
+          fringe={cityAreas(city, "outskirts")}
+          detailed={detailed}
           profile={cityMarket(city)}
           market={countyMarket(city)}
           discover

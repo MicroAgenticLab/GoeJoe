@@ -49,3 +49,21 @@ it("uses locality-level Overture counts independently of county employer counts"
   expect(result.release).toBe("2026-11-18.0");
   expect(detectCity([-83.0458, 42.3149])).toBeNull(); // Windsor, Ontario
 });
+
+it("reconciles Austin's outer areas and city totals without double-counting shared grid cells", async () => {
+  const { cityAreas } = await import("@/lib/city-areas");
+  const { scopedAreas } = await import("@/lib/area-scope");
+  const { cityMarket } = await import("@/lib/us-cities");
+  const city = usCity("austin")!,
+    inside = cityAreas(city),
+    outside = cityAreas(city, "outskirts");
+  const all = scopedAreas(inside, outside, "combined");
+  const sum = (rows: typeof all, key: number) =>
+    rows.reduce((n, row) => n + row[key], 0);
+  expect(inside.some((a) => a[3] > 30.44)).toBe(true);
+  expect(outside.length).toBeGreaterThan(0);
+  expect(new Set(all.map((a) => a.slice(0, 2).join())).size).toBe(all.length);
+  expect(sum(inside, 4)).toBe(cityMarket(city)!.total);
+  for (let key = 4; key < inside[0].length; key++)
+    expect(sum(all, key)).toBe(sum(inside, key) + sum(outside, key));
+});

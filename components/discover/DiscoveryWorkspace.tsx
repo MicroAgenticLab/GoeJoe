@@ -146,7 +146,7 @@ function Station({ cities }: { cities: City[] }) {
   const router = useRouter();
   const { dark, toggleTheme } = useWorkspaceTheme();
   const [start] = useState(() => initial(cities)),
-    [city, setCity] = useState(start.city),
+    [city] = useState(start.city),
     [area, setArea] = useState<Area>(start.area),
     [name, setName] = useState("Study center"),
     [query, setQuery] = useState(""),
@@ -211,16 +211,6 @@ function Station({ cities }: { cities: City[] }) {
     setName(label);
     setQuery("");
     setHits([]);
-  }
-  function switchCity(id: string) {
-    const c = cities.find((c) => c.id === id)!;
-    clear();
-    setCity(c);
-    setArea({ point: c.center, radius: 1 });
-    setName("Study center");
-    setQuery("");
-    setHits([]);
-    history.replaceState(null, "", "/discover?city=" + id);
   }
   useEffect(() => {
     if (query.trim().length < 2) {
@@ -505,7 +495,8 @@ function Station({ cities }: { cities: City[] }) {
                 : "discover"
         }
         onNavigate={(key) => {
-          if (key === "explore") router.push("/?city=" + city.id);
+          if (key === "explore")
+            router.push("/?coverage=study&city=" + city.id);
           else
             setPanel(
               {
@@ -524,12 +515,11 @@ function Station({ cities }: { cities: City[] }) {
             <h1>Discover opportunities</h1>
             <USCityPicker
               label={city.name + ", TX"}
-              onSelect={(id) =>
-                cities.some((c) => c.id === id)
-                  ? switchCity(id)
-                  : router.push("/discover?city=" + id)
-              }
+              onSelect={(id) => router.push("/discover?city=" + id)}
             />
+            <a className="outline" href={"/discover?city=" + city.id}>
+              View whole city
+            </a>
           </div>
           {message && (
             <p role="status" className="dna-status">

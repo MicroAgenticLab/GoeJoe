@@ -1,4 +1,6 @@
 "use client";
+import ReportMap from "./ReportMap";
+import BuildingView, { buildingHit } from "./BuildingView";
 import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
@@ -547,7 +549,7 @@ export default function MapView(props: Props) {
         p.onBusiness(hit.properties.id);
         return;
       }
-      p.onPoint(coords);
+      if (!buildingHit(m, e)) p.onPoint(coords);
     });
     return () => {
       alive = false;
@@ -726,10 +728,26 @@ export default function MapView(props: Props) {
       className={"mapframe " + (props.draw ? "drawing" : "")}
     >
       <div className="mapcanvas" ref={container} />
+      {ready && (
+        <BuildingView
+          city={props.cityId}
+          map={map.current}
+          category={props.category}
+          focus={props.selected?.point}
+          skipPick={props.draw}
+          onAnalyze={(p) => props.onPoint(p)}
+        />
+      )}
       {failure && (
         <div className="mapfail">
-          Map unavailable. Enable WebGL and reload to view the geographic
-          layers.
+          2D overview of ranked sites. Select a ranking to inspect its
+          indicators.
+          <ReportMap
+            points={props.data.zones.map((r) => ({
+              point: r.point,
+              role: "Site",
+            }))}
+          />
         </div>
       )}
       {moved && !props.draw && (

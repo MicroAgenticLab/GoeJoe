@@ -2,9 +2,12 @@ import { test, expect } from "@playwright/test";
 test("an entrepreneur explores, compares, saves and exports a site", async ({
   page,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("geojeo:building-mode", "2d"),
+  );
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
+  await page.goto("/?coverage=study");
   await expect(
     page.getByRole("heading", { name: "Location explorer" }),
   ).toBeVisible();
@@ -102,7 +105,7 @@ test("an entrepreneur explores, compares, saves and exports a site", async ({
 test("map layers, local search, drawn areas and mobile controls", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?coverage=study");
   await page.getByLabel("Map layers").click();
   await page.getByLabel("Building footprints").check();
   await page.getByLabel("Map layers").click();
@@ -140,7 +143,7 @@ test("switches real cities, restores shared settings and expands the map", async
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(
-    "/?city=round-rock&category=bakery&radius=0.5&weights=40,20,20,10,10",
+    "/?coverage=study&city=round-rock&category=bakery&radius=0.5&weights=40,20,20,10,10",
   );
   await expect(page.getByLabel("Choose city")).toContainText("Round Rock");
   await expect(page.getByLabel("Business type")).toHaveValue("bakery");
@@ -152,6 +155,7 @@ test("switches real cities, restores shared settings and expands the map", async
   await page.getByLabel("Search city or state").fill("Georgetown");
   await page.getByRole("button", { name: /Georgetown, TX/ }).click();
   await expect(page.getByLabel("Choose city")).toContainText("Georgetown");
+  await page.getByRole("link", { name: "Open central study area" }).click();
   await expect(page.locator(".rank").first()).toBeVisible();
   await expect(page.getByLabel("Business type")).toHaveValue("bakery");
   await page.locator(".rank").first().click();
@@ -185,7 +189,7 @@ test("switches real cities, restores shared settings and expands the map", async
 test("discovers a business, inspects its building and financial evidence and exports its report", async ({
   page,
 }) => {
-  await page.goto("/discover");
+  await page.goto("/discover?coverage=study");
   await page
     .getByRole("button", { name: "Discover opportunities", exact: true })
     .last()
@@ -271,7 +275,7 @@ test("selects and detects a US city outside the detailed study areas", async ({
 test("recalculates and saves a hypothetical competitor in the simulator", async ({
   page,
 }) => {
-  await page.goto("/?city=round-rock&radius=0.25");
+  await page.goto("/?coverage=study&city=round-rock&radius=0.25");
   await page.getByRole("button", { name: "Market Simulator" }).click();
   const dialog = page.getByRole("dialog", { name: "Market Simulator" });
   const row = dialog.getByRole("row").filter({
@@ -306,7 +310,7 @@ test("simulator reports a failed request and recovers on retry", async ({
     },
     { times: 1 },
   );
-  await page.goto("/?city=georgetown");
+  await page.goto("/?coverage=study&city=georgetown");
   await page.getByLabel("Market Simulator").click();
   const dialog = page.getByRole("dialog", { name: "Market Simulator" });
   await expect(dialog.getByRole("status")).toContainText("Calculating");
@@ -318,4 +322,70 @@ test("simulator reports a failed request and recovers on retry", async ({
   await expect(
     dialog.getByRole("heading", { name: "Scenario results" }),
   ).toBeVisible({ timeout: 15000 });
+});
+
+test("opens the whole city and inspects businesses beyond its boundary", async ({
+  page,
+}) => {
+  await page.goto("/?city=austin");
+  await expect(page.getByLabel("Coverage", { exact: true })).toHaveValue(
+    "combined",
+  );
+  await page.getByLabel("Coverage", { exact: true }).selectOption("outskirts");
+  const areas = page.getByLabel("Market area", { exact: true });
+  await areas.selectOption({ index: 1 });
+  await expect(page.locator(".area-explorer [aria-live]")).toContainText(
+    "in this area",
+  );
+  await page.getByRole("button", { name: "Market Simulator" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Selected market area");
+  await page.getByLabel("Close dialog").click();
+  await page.getByRole("button", { name: "Show whole city" }).click();
+  await expect(areas).toHaveValue("");
+  await page
+    .getByRole("link", { name: "Open central study area", exact: true })
+    .click();
+  await expect(page.locator(".rank").first()).toBeVisible();
+});
+
+test("loads real 3D buildings across cities and preserves viewing mode", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  for (const city of ["austin", "georgetown", "round-rock"]) {
+    await page.goto("/?city=" + city);
+    const buttons = page.locator(".building-control");
+    await expect(
+      buttons.getByRole("button", { name: "3D", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    const tile = page.waitForResponse(
+      (r) =>
+        r.url().includes("/city-models/" + city + "/") && r.status() === 200,
+    );
+    await buttons.getByRole("button", { name: "Street view" }).click();
+    await tile;
+    await buttons.getByText("Building controls", { exact: true }).click();
+    await expect(async () => {
+      await buttons
+        .getByRole("button", { name: "Inspect visible building" })
+        .click();
+      await expect(
+        page.getByRole("dialog", { name: "Building information" }),
+      ).toBeVisible({ timeout: 800 });
+    }).toPass({ timeout: 15000 });
+    const dialog = page.getByRole("dialog", { name: "Building information" });
+    await expect(dialog).toContainText("Overture building");
+    await expect(dialog).toContainText(/mapped|estimated|illustrative/);
+    await dialog.getByRole("button", { name: "Save building" }).click();
+    await dialog.getByRole("button", { name: "Compare building" }).click();
+    await expect(dialog).toContainText("Building comparison");
+    await dialog.getByLabel("Close dialog").click();
+  }
+  await page.getByRole("button", { name: "2D", exact: true }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "2D", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(errors).toEqual([]);
 });

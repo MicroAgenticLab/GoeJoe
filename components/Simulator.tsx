@@ -49,13 +49,17 @@ export default function Simulator({ city, prefs, point, onClose }: Props) {
             Site simulations need mapped buildings, businesses and roads. Choose
             a published study area to model a change.
           </p>
-          {catalog.map((c) => (
-            <p key={c.id}>
-              <a href={"/?city=" + c.id}>
-                {c.name}, {c.state}
-              </a>
-            </p>
-          ))}
+          {catalog
+            .filter((c) =>
+              ["austin", "round-rock", "georgetown"].includes(c.id),
+            )
+            .map((c) => (
+              <p key={c.id}>
+                <a href={"/?coverage=study&city=" + c.id}>
+                  {c.name}, {c.state}
+                </a>
+              </p>
+            ))}
         </>
       )}
     </Dialog>,

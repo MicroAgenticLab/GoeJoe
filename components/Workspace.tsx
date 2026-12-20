@@ -480,7 +480,7 @@ export default function Workspace({
           }
           onNavigate={(key) =>
             key === "discover"
-              ? router.push("/discover?city=" + cityId)
+              ? router.push("/discover?coverage=study&city=" + cityId)
               : setModal(key === "explore" ? null : key)
           }
         />
@@ -489,7 +489,10 @@ export default function Workspace({
             <div className="toolbar-title">
               <Compass size={19} />
               <h1>Location explorer</h1>
-              {picker(settings)}
+              {picker(settings)}{" "}
+              <a className="outline" href={"/?city=" + cityId}>
+                View whole city
+              </a>
             </div>
             <div className="actions">
               <button

@@ -24,9 +24,11 @@ export function workspaceLink(
   p: Preferences,
   release?: string,
   point?: XY,
+  coverage: "city" | "study" = "study",
 ) {
   const q = new URLSearchParams({
     city,
+    coverage,
     category: p.category,
     radius: String(p.radius),
     weights: p.weights.join(","),

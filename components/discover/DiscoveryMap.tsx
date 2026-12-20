@@ -1,4 +1,6 @@
 "use client";
+import ReportMap from "../ReportMap";
+import BuildingView, { buildingHit } from "../BuildingView";
 import { useState, useEffect, useRef } from "react";
 import * as ml from "maplibre-gl";
 import circle from "@turf/circle";
@@ -258,6 +260,7 @@ export default function DiscoveryMap(props: Props) {
         m.easeTo({ center: p, zoom: m.getZoom() + 1.5 });
         return;
       }
+      if (buildingHit(m, e)) return;
       latest.current.onArea({ point: p, radius: latest.current.area.radius });
     });
     const observer = new ResizeObserver(() => m.resize());
@@ -343,8 +346,39 @@ export default function DiscoveryMap(props: Props) {
   return (
     <section className="dna-map" aria-label="Market discovery map">
       <div className="dna-canvas" ref={container} />
+      {ready && !props.compact && (
+        <BuildingView
+          map={view.current}
+          city={city.id}
+          category={category ?? "coffee_shop"}
+          selectedId={building}
+          focus={
+            result?.buildings.find((b) => b.id === building)?.point ??
+            area.point
+          }
+          skipPick={drawing}
+          onPick={(id) => {
+            if (result?.buildings.some((b) => b.id === id))
+              props.onBuilding(id);
+          }}
+          onAnalyze={(point, id) =>
+            result?.buildings.some((b) => b.id === id)
+              ? props.onBuilding(id)
+              : props.onArea({ point, radius: area.radius })
+          }
+        />
+      )}
       {error && (
-        <p>Map rendering is unavailable. Use the area controls to continue.</p>
+        <div className="model-fallback">
+          <ReportMap
+            points={[
+              ...(result?.opportunities.find((o) => o.category === category)
+                ?.points ?? []),
+              { point: area.point, role: "Site" },
+            ]}
+          />
+          <p>2D overview. Use the area controls to continue.</p>
+        </div>
       )}
       {!props.compact && (
         <div className="map-actions">

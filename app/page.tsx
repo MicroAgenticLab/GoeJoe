@@ -1,5 +1,11 @@
+import { cityAreas } from "@/lib/city-areas";
 import NationalWorkspace from "@/components/NationalWorkspace";
-import { usCity, countyMarket, cityMarket } from "@/lib/us-cities";
+import {
+  usCity,
+  countyMarket,
+  cityMarket,
+  placeOutline,
+} from "@/lib/us-cities";
 import CityHost from "@/components/CityHost";
 import { availableCities, withCity } from "@/lib/region";
 import { metadata, asset } from "@/lib/data";
@@ -20,12 +26,21 @@ export default async function Home({
     prefs = preferences(q);
   const base = { id, available, prefs };
   const national =
-    (!available.includes(id) || q.get("coverage") === "county") && usCity(id);
+    (!available.includes(id) ||
+      (q.get("coverage") !== "study" &&
+        !q.has("point") &&
+        !q.has("release"))) &&
+    usCity(id);
   if (national)
     return (
       <NationalWorkspace
         key={id}
         city={national}
+        prefs={prefs}
+        outline={placeOutline(national)}
+        areas={cityAreas(national)}
+        fringe={cityAreas(national, "outskirts")}
+        detailed={available.includes(id)}
         profile={cityMarket(national)}
         market={countyMarket(national)}
         discover={false}

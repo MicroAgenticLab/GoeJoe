@@ -3,12 +3,31 @@ const config: NextConfig = {
   devIndicators: false,
   outputFileTracingRoot: process.cwd(),
   outputFileTracingIncludes: {
-    "/": ["./public/data/**/*", "./data/**/*.gz"],
-    "/discover": ["./public/data/**/*.json*", "./data/**/*.gz"],
+    "/": ["./data/us/*/manifest.json", "./public/data/**/*", "./data/**/*.gz"],
+    "/discover": [
+      "./data/us/*/manifest.json",
+      "./public/data/**/*.json*",
+      "./data/**/*.gz",
+    ],
     "/api/discover": ["./public/data/**/*.json*", "./data/**/*.gz"],
     "/api/cities": ["./data/us/*.gz"],
     "/api/simulate": ["./public/data/**/*", "./data/**/reference.json.gz"],
     "/api/explore": ["./public/data/**/*", "./data/**/*.gz"],
+  },
+  async headers() {
+    return [
+      {
+        source: "/city-models/:path*.pbf",
+        headers: [
+          { key: "Content-Encoding", value: "gzip" },
+          { key: "Content-Type", value: "application/vnd.mapbox-vector-tile" },
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+    ];
   },
   poweredByHeader: false,
 };
