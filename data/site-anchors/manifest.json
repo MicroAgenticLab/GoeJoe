@@ -1,0 +1,17 @@
+{
+  "austin": {
+    "file": "austin.a3673e2da722.json.gz",
+    "release": "2026-11-18.0",
+    "buildingsRevision": "608962d43aa0"
+  },
+  "round-rock": {
+    "file": "round-rock.75e1a55158cb.json.gz",
+    "release": "2026-11-18.0",
+    "buildingsRevision": "95c082b68e15"
+  },
+  "georgetown": {
+    "file": "georgetown.826bf2863601.json.gz",
+    "release": "2026-11-18.0",
+    "buildingsRevision": "f09aa5c58b17"
+  }
+}

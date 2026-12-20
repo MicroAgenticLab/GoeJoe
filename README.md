@@ -62,12 +62,15 @@ Choose a city in Explore or Discover. **City and outskirts** includes mapped bus
 2. Select an outer map dot or **Market area** option to see the observed count and the expected count based on the selected coverage area's business mix. The list includes every occupied grid cell, sorted by the difference between expected and observed counts.
 3. Open **Simulator** to model a net opening or closure for the selected scope or cell. **Open central study area** accesses the higher-detail road, building and site scoring tools for Austin, Round Rock and Georgetown. **View whole city** returns to the full footprint.
 
+**Check marker placement.** In Austin, Round Rock or Georgetown, click a ranked row with **3D** enabled. The number sits over a mapped footprint with a compatible occupant, at the displayed roof height. Switch to **2D** to check the same footprint from above. In cities without building coverage, the map shows area dots and the sidebar ranks areas. Building use is inferred from mapped occupants. Vacancy, lease terms and permits require separate verification. Regenerate the building index after the city-model extract with `python scripts/site_anchors.py` using the same cached release and Census inputs.
+
+
 To regenerate the nationwide area data, prepare the source partitions and Census polygons with `scripts/us_place_markets.py` and its existing Census prerequisites. Run `.venv/bin/python scripts/city_market_areas.py` and `.venv/bin/python scripts/city_market_areas.py --outskirts`. Each run publishes content-addressed state files and a manifest with the pinned release. Municipal counts are reconciled against the city profiles for every locality and category. Localities without a matched polygon show county context only.
 
 ## Explore a central study area
 
 1. Select a business and a radius between 0.25 and 5 miles.
-2. Choose **Find opportunities** to rank eligible grid cells. Click a numbered map marker or a ranked row to select its center.
+2. Choose **Find opportunities** to rank candidate buildings. Click a numbered marker or ranked row to select the building and score its actual location.
 3. Search a business name or address, click the map, or draw a polygon with the pencil tool. The polygon restricts recommendation centers. Each center still uses the selected circular radius.
 4. Use **View analysis** to inspect component percentiles, competitors, complementary places, infrastructure and coverage. Map layers include building footprints, commercial activity, opportunity cells and neutral places.
 5. Change scoring weights, add locations to Compare, or save a location with a custom name and note. Export includes the selected site and comparison sites.
@@ -191,13 +194,13 @@ GeoJeo does not directly measure foot traffic, population density, consumer spen
 
 ## Measured performance
 
-On the included Austin extract, a warm one-mile point analysis took 21.2 ms at the median over 25 runs. A warm five-mile bakery ranking took 0.4 ms at the median. The first point analysis, including data validation and index construction, took 1.29 seconds. [Benchmark setup and results](docs/performance.md)
+On the included Austin extract, a warm one-mile point analysis took 21.2 ms at the median over 25 runs. These historical timings predate the building-based rankings. The first point analysis, including data validation and index construction, took 1.29 seconds. [Benchmark setup and results](docs/performance.md)
 
 ![GeoJeo mobile workspace](docs/screenshots/mobile.png)
 
 ## Technical submission
 
-The core engineering choice is to separate exploration from measurement. Explore reweights precomputed, release-specific H3 metrics across eligible cells. Point analysis queries the underlying records at the exact selected coordinates. Both paths share classification rules and metric definitions. This keeps interactive ranking fast and preserves the ability to inspect the individual records behind a site's score.
+The core engineering choice is to separate exploration from measurement. Explore uses release-specific H3 metrics as the comparison distribution and scores each candidate at a point inside its building. Point analysis queries the underlying records at the exact selected coordinates. Both paths share classification rules and metric definitions. This keeps interactive ranking fast and preserves the ability to inspect the individual records behind a site's score.
 
 The repository includes the regional snapshot, its validator, the extraction pipeline, browser screenshots, executable tests and reproducible performance measurements.
 

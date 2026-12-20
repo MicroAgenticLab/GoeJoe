@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import WorkspaceHeader, { useWorkspaceTheme } from "./WorkspaceHeader";
 import type { MultiPolygon } from "geojson";
+import type { SiteAnchors } from "@/lib/site-anchors";
 import type { CityArea } from "@/lib/city-areas";
 import { workspaceLink, type Preferences } from "@/lib/workspace-link";
 import { scopedAreas, type AreaScope } from "@/lib/area-scope";
@@ -41,6 +42,7 @@ export default function NationalWorkspace({
   market,
   discover,
   outline,
+  sites,
   areas: municipalAreas,
   fringe,
   detailed,
@@ -51,6 +53,7 @@ export default function NationalWorkspace({
   market: Market;
   discover: boolean;
   outline: MultiPolygon | null;
+  sites: SiteAnchors | null;
   areas: CityArea[];
   fringe: CityArea[];
   detailed: boolean;
@@ -137,13 +140,33 @@ export default function NationalWorkspace({
         .sort((a, b) => b.gap - a.gap || a.index - b.index),
     [areas, city, scopeTotal, scopeCount, category],
   );
-  const topAreas = useMemo(
+  const areaSites = useMemo(
+    () =>
+      areas.map((a) => {
+        if (!sites || !concept) return null;
+        const key = a[0] + "," + a[1];
+        const municipal = sites.municipal[key]?.[concept.key];
+        const outskirts = sites.outskirts[key]?.[concept.key];
+        const index =
+          scope === "outskirts"
+            ? outskirts
+            : scope === "municipal"
+              ? municipal
+              : (municipal ?? outskirts);
+        return index === undefined ? null : sites.anchors[index];
+      }),
+    [areas, sites, concept, scope],
+  );
+  const rankedAreas = useMemo(
     () =>
       ranked
-        .filter((r) => r.gap > 0)
-        .slice(0, 6)
-        .map((r) => r.index),
-    [ranked],
+        .filter((r) => r.gap > 0 && (!sites || areaSites[r.index]))
+        .slice(0, 6),
+    [ranked, sites, areaSites],
+  );
+  const topAreas = useMemo(
+    () => rankedAreas.map((r) => r.index),
+    [rankedAreas],
   );
   const observed = area ? area[5 + category] : profile ? scopeCount : undefined;
   const total = area ? area[4] : scopeTotal;
@@ -386,6 +409,7 @@ export default function NationalWorkspace({
               outline={outline}
               areas={areas}
               topAreas={topAreas}
+              sites={areaSites}
               concept={concept?.key ?? "coffee_shop"}
               category={category}
               selected={selected}
@@ -413,39 +437,44 @@ export default function NationalWorkspace({
               <div className="market-drawer-body">
                 {profile && (
                   <>
-                    <small>Ranked by expected minus observed businesses</small>
+                    <small>
+                      {sites
+                        ? "Ranked areas with a compatible building"
+                        : "Ranked by expected minus observed businesses"}
+                    </small>
                     <div className="rankings">
-                      {ranked
-                        .filter((r) => r.gap > 0)
-                        .slice(0, 6)
-                        .map((r, i) => (
-                          <button
-                            key={r.index}
-                            className={
-                              "rank " +
-                              (i === 0 ? "leading " : "") +
-                              (selected === r.index ? "picked" : "")
-                            }
-                            onClick={() => select(r.index)}
-                          >
-                            <span className="rank-index">{i + 1}</span>
-                            <span className="rank-content">
-                              <strong>
-                                {r.label.split(" · ")[0]} of city center
-                              </strong>
-                              <small>
-                                {areas[r.index][5 + category]} observed ·{" "}
-                                {(areas[r.index][5 + category] + r.gap).toFixed(
-                                  1,
-                                )}{" "}
-                                expected
-                              </small>
-                            </span>
-                          </button>
-                        ))}
+                      {rankedAreas.map((r, i) => (
+                        <button
+                          key={r.index}
+                          className={
+                            "rank " +
+                            (i === 0 ? "leading " : "") +
+                            (selected === r.index ? "picked" : "")
+                          }
+                          onClick={() => select(r.index)}
+                        >
+                          <span className="rank-index">{i + 1}</span>
+                          <span className="rank-content">
+                            <strong>
+                              {r.label.split(" · ")[0]} of city center
+                            </strong>
+                            <small>
+                              {areas[r.index][5 + category]} observed ·{" "}
+                              {(areas[r.index][5 + category] + r.gap).toFixed(
+                                1,
+                              )}{" "}
+                              expected
+                            </small>
+                          </span>
+                        </button>
+                      ))}
                     </div>
-                    {!ranked.some((r) => r.gap > 0) && (
-                      <p>No area is below the selected market mix.</p>
+                    {!rankedAreas.length && (
+                      <p>
+                        {sites
+                          ? "No below-average area has a matched building for this business type."
+                          : "No area is below the selected market mix."}
+                      </p>
                     )}
                   </>
                 )}
@@ -460,12 +489,16 @@ export default function NationalWorkspace({
                   <summary>How areas are compared</summary>
                   <p>
                     Areas are 0.025° grid cells. Counts use individual locations
-                    within the selected coverage. Each dot marks the average
-                    location of mapped places in its cell. The list orders areas
-                    by the difference between expected and observed counts.
-                    Distances and compass directions use the city’s Census
-                    reference point. A count difference alone does not establish
-                    demand.
+                    within the selected coverage. Numbers mark buildings with a
+                    mapped occupant in the selected business category or a
+                    related food-service use. Leasing availability and permits
+                    require confirmation. Unnumbered dots mark the average
+                    location of mapped places in its cell. Cities without
+                    building coverage show area rankings only. The list orders
+                    areas by the difference between expected and observed
+                    counts. Distances and compass directions use the city’s
+                    Census reference point. A count difference alone does not
+                    establish demand.
                   </p>
                 </details>
                 <p>

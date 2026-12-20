@@ -1,3 +1,4 @@
+import { siteAnchors } from "@/lib/site-anchors";
 import { cityAreas } from "@/lib/city-areas";
 import NationalWorkspace from "@/components/NationalWorkspace";
 import {
@@ -38,6 +39,7 @@ export default async function Home({
         city={national}
         prefs={prefs}
         outline={placeOutline(national)}
+        sites={siteAnchors(national.id)}
         areas={cityAreas(national)}
         fringe={cityAreas(national, "outskirts")}
         detailed={available.includes(id)}

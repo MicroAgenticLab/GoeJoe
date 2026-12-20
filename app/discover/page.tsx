@@ -1,3 +1,4 @@
+import { siteAnchors } from "@/lib/site-anchors";
 import { cityAreas } from "@/lib/city-areas";
 import NationalWorkspace from "@/components/NationalWorkspace";
 import {
@@ -33,6 +34,7 @@ export default async function DiscoverPage({
           key={id}
           city={city}
           outline={placeOutline(city)}
+          sites={siteAnchors(city.id)}
           areas={cityAreas(city)}
           fringe={cityAreas(city, "outskirts")}
           detailed={detailed}

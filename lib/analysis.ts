@@ -7,6 +7,7 @@ import {
   partnerImportance,
   matches,
 } from "@/config/categories";
+import { siteAnchors } from "./site-anchors";
 import { currentCity } from "./region";
 import { dataset } from "./data";
 import { publishedRows } from "./reference-data";
@@ -287,6 +288,8 @@ function reference(category: string, radius: number) {
   references.set(key, saved);
   return saved;
 }
+// Cache exact building measurements across weight changes and scenario comparisons.
+const siteMetrics = new Map<string, Map<string, Result>>();
 export function analyze(
   category: string,
   radius: number,
@@ -337,7 +340,35 @@ export function analyze(
       if (result.eligible) all.push(scored({ ...result, id }));
     }
   }
-  const zones = rank(all, Math.max(1.15, radius * 0.65));
+  const sites = siteAnchors(currentCity().id);
+  const cacheKey = currentCity().id + ":" + category + ":" + radius;
+  let baseline = siteMetrics.get(cacheKey);
+  if (!baseline) {
+    baseline = new Map();
+    if (siteMetrics.size >= 12)
+      siteMetrics.delete(siteMetrics.keys().next().value!);
+    siteMetrics.set(cacheKey, baseline);
+  }
+  const candidates = Object.entries(sites?.study ?? {}).flatMap(
+    ([id, matches]) => {
+      const anchor = sites?.anchors[matches[category]];
+      if (!anchor) return [];
+      const [x, y, roof, buildingId] = anchor;
+      const point: XY = [x, y];
+      if (polygonFilter && !inside(point, polygonFilter)) return [];
+      let result = baseline.get(id);
+      if (
+        overlay?.affected.some((p) => distance(p, point) <= radius * kmPerMile)
+      ) {
+        result = measure(point, category, radius, false, overlay).result;
+      } else if (!result) {
+        result = measure(point, category, radius).result;
+        baseline.set(id, result);
+      }
+      return [scored({ ...result, id, roof, buildingId })];
+    },
+  );
+  const zones = rank(candidates, Math.max(1.15, radius * 0.65));
   const nearby: Payload["nearby"] = [];
   const selected = locations.map((loc, i) => {
     const item = measure(loc.point, category, radius, i === 0, overlay);

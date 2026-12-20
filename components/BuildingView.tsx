@@ -172,9 +172,13 @@ export default function BuildingView(props: Props) {
     };
     const click = (e: MapMouseEvent) => {
       if (latest.current.skipPick || !m.getLayer(layer)) return;
-      const priority = ["rank-dot", "markers", "area-points"].filter((l) =>
-        m.getLayer(l),
-      );
+      const priority = [
+        "rank-number",
+        "area-rank",
+        "rank-dot",
+        "markers",
+        "area-points",
+      ].filter((l) => m.getLayer(l));
       if (
         priority.length &&
         m.queryRenderedFeatures(e.point, { layers: priority }).length
@@ -214,6 +218,24 @@ export default function BuildingView(props: Props) {
       "visibility",
       three ? "visible" : "none",
     );
+    for (const id of ["rank-number", "area-rank"]) {
+      if (map.getLayer(id))
+        map.setLayoutProperty(
+          id,
+          "symbol-height-offset",
+          three
+            ? [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                14,
+                0,
+                14.8,
+                ["get", "roof"],
+              ]
+            : 0,
+        );
+    }
     map.easeTo({
       pitch: three ? 57 : 0,
       bearing: three ? -25 : 0,

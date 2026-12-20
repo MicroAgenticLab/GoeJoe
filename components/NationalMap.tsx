@@ -5,6 +5,7 @@ import { useRef, useEffect, useState } from "react";
 import * as ml from "maplibre-gl";
 import type { MultiPolygon } from "geojson";
 import type { USCity } from "@/lib/us-cities";
+import type { Anchor } from "@/lib/site-anchors";
 import type { CityArea } from "@/lib/city-areas";
 import { collection, pt } from "@/lib/browser";
 
@@ -13,6 +14,7 @@ type Props = {
   outline: MultiPolygon | null;
   areas: CityArea[];
   topAreas: number[];
+  sites: (Anchor | null)[];
   category: number;
   concept: string;
   selected: number | null;
@@ -23,6 +25,7 @@ export default function NationalMap({
   outline,
   areas,
   topAreas,
+  sites,
   category,
   concept,
   selected,
@@ -161,6 +164,8 @@ export default function NationalMap({
         source: "areas",
         filter: [">", ["get", "rank"], 0],
         layout: {
+          "symbol-placement": "point",
+          "symbol-height-offset": ["get", "roof"],
           "text-field": ["to-string", ["get", "rank"]],
           "text-font": ["Noto Sans Regular"],
           "text-size": 12,
@@ -172,7 +177,7 @@ export default function NationalMap({
           "text-halo-width": 2,
         },
       });
-      m.on("click", "area-points", (e) => {
+      m.on("click", ["area-points", "area-rank"], (e) => {
         const index = e.features?.[0]?.properties.index;
         if (typeof index === "number") callback.current(index);
       });
@@ -198,26 +203,30 @@ export default function NationalMap({
       ml.GeoJSONSource | undefined;
     source?.setData(
       collection(
-        areas.map((a, i) =>
-          pt([a[2], a[3]], {
+        areas.map((a, i) => {
+          const rank = topAreas.indexOf(i) + 1;
+          const site = rank ? sites[i] : null;
+          return pt(site ? [site[0], site[1]] : [a[2], a[3]], {
             index: i,
             count: a[5 + category],
             active: i === selected,
-            rank: topAreas.indexOf(i) + 1,
-          }),
-        ),
+            rank: site ? rank : 0,
+            roof: site?.[2] ?? 0,
+          });
+        }),
       ),
     );
-  }, [ready, areas, category, selected, topAreas]);
+  }, [ready, areas, category, selected, topAreas, sites]);
   useEffect(() => {
     if (selected === null) return;
     const a = areas[selected];
+    const site = sites[selected];
     if (a)
       view.current?.easeTo({
-        center: [a[2], a[3]],
-        zoom: Math.max(view.current.getZoom(), 12),
+        center: site ? [site[0], site[1]] : [a[2], a[3]],
+        zoom: Math.max(view.current.getZoom(), site ? 16 : 12),
       });
-  }, [areas, selected]);
+  }, [areas, selected, sites]);
   return (
     <div className="national-map">
       <div className="model-map-host">
@@ -231,10 +240,14 @@ export default function NationalMap({
             city={city.id}
             map={view.current}
             category={concept}
+            selectedId={selected === null ? undefined : sites[selected]?.[3]}
             focus={
               selected === null
                 ? undefined
-                : [areas[selected][2], areas[selected][3]]
+                : [
+                    sites[selected]?.[0] ?? areas[selected][2],
+                    sites[selected]?.[1] ?? areas[selected][3],
+                  ]
             }
             onAnalyze={(p) => {
               const i = areas.findIndex(

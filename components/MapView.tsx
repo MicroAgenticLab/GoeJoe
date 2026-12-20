@@ -473,12 +473,18 @@ export default function MapView(props: Props) {
           source: "ranks",
           type: "symbol",
           layout: {
+            "symbol-placement": "point",
+            "symbol-height-offset": ["get", "roof"],
             "text-field": ["to-string", ["get", "rank"]],
             "text-font": font,
             "text-size": 12,
             "text-allow-overlap": true,
           },
-          paint: { "text-color": "#fff" },
+          paint: {
+            "text-color": "#fff",
+            "text-halo-color": "#175b42",
+            "text-halo-width": 2,
+          },
         });
         m.addLayer({
           id: "selected-dot",
@@ -527,7 +533,7 @@ export default function MapView(props: Props) {
       }
       if (!m.getLayer("rank-dot")) return;
       const hit = m.queryRenderedFeatures(e.point, {
-        layers: ["rank-dot", "competitors", "partners", "other"],
+        layers: ["rank-number", "rank-dot", "competitors", "partners", "other"],
       })[0];
       if (hit?.source === "ranks") {
         const z = p.data.zones[Number(hit.properties.rank) - 1];
@@ -630,6 +636,7 @@ export default function MapView(props: Props) {
       collection(
         props.data.zones.map((r, i) =>
           pt(r.point, {
+            roof: r.roof ?? 0,
             rank: i + 1,
             id: r.id,
             faded:
@@ -733,6 +740,11 @@ export default function MapView(props: Props) {
           city={props.cityId}
           map={map.current}
           category={props.category}
+          selectedId={
+            props.data.zones.find(
+              (zone) => zone.point.join() === props.selected?.point.join(),
+            )?.buildingId
+          }
           focus={props.selected?.point}
           skipPick={props.draw}
           onAnalyze={(p) => props.onPoint(p)}

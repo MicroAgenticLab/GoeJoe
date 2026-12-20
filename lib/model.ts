@@ -83,6 +83,8 @@ export interface Metrics {
   raw: (number | null)[];
 }
 export interface Result extends AnalysisLocation {
+  roof?: number;
+  buildingId?: string;
   id: string;
   score: number | null;
   components: (number | null)[];

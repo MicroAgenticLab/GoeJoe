@@ -11,7 +11,11 @@ const config: NextConfig = {
     ],
     "/api/discover": ["./public/data/**/*.json*", "./data/**/*.gz"],
     "/api/cities": ["./data/us/*.gz"],
-    "/api/simulate": ["./public/data/**/*", "./data/**/reference.json.gz"],
+    "/api/simulate": [
+      "./data/site-anchors/*.gz",
+      "./public/data/**/*",
+      "./data/**/reference.json.gz",
+    ],
     "/api/explore": ["./public/data/**/*", "./data/**/*.gz"],
   },
   async headers() {
