@@ -63,6 +63,7 @@ type Props = {
   category: string;
   selectedId?: string;
   focus?: XY;
+  cityCenter?: XY;
   onAnalyze: (p: XY, id: string) => void;
   onPick?: (id: string) => void;
   skipPick?: boolean;
@@ -89,6 +90,48 @@ export default function BuildingView(props: Props) {
       setSaved(Array.isArray(records) ? records : []);
     } catch {}
   }, [key]);
+  useEffect(() => {
+    if (!map || region) return;
+    const source = "basemap-buildings";
+    map.addSource(source, {
+      type: "vector",
+      url: "https://tiles.openfreemap.org/planet",
+    });
+    map.addLayer(
+      {
+        id: source,
+        type: "fill-extrusion",
+        source,
+        "source-layer": "building",
+        minzoom: 13,
+        filter: ["!=", ["get", "hide_3d"], true],
+        paint: {
+          "fill-extrusion-color": display.colors.other,
+          "fill-extrusion-height": [
+            "coalesce",
+            ["get", "render_height"],
+            display.illustrativeMeters,
+          ],
+          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+          "fill-extrusion-opacity": 0.92,
+        },
+      },
+      "area-points",
+    );
+    const failed = (event: object) => {
+      if ("sourceId" in event && event.sourceId === source)
+        setMessage(
+          "Building tiles could not load. The street map remains available.",
+        );
+    };
+    map.on("error", failed);
+    return () => {
+      map.off("error", failed);
+      if (!map.getStyle()) return;
+      if (map.getLayer(source)) map.removeLayer(source);
+      if (map.getSource(source)) map.removeSource(source);
+    };
+  }, [map, region]);
   useEffect(() => {
     if (!map || !region) return;
     const m = map;
@@ -211,13 +254,16 @@ export default function BuildingView(props: Props) {
     };
   }, [map, region, city]);
   useEffect(() => {
-    if (!map?.getLayer(layer)) return;
-    map.setLayoutProperty(layer, "visibility", three ? "visible" : "none");
-    map.setLayoutProperty(
-      "screened-footprints",
-      "visibility",
-      three ? "visible" : "none",
-    );
+    if (!map) return;
+    const extrusion = region ? layer : "basemap-buildings";
+    if (!map.getLayer(extrusion)) return;
+    map.setLayoutProperty(extrusion, "visibility", three ? "visible" : "none");
+    if (region)
+      map.setLayoutProperty(
+        "screened-footprints",
+        "visibility",
+        three ? "visible" : "none",
+      );
     for (const id of ["rank-number", "area-rank"]) {
       if (map.getLayer(id))
         map.setLayoutProperty(
@@ -275,7 +321,7 @@ export default function BuildingView(props: Props) {
       illustrate ? null : ["!=", ["get", "method"], "illustrative"],
     );
   }, [map, category, hit, picked, selectedId, illustrate, region]);
-  if (!region || !map) return null;
+  if (!map) return null;
   const toggle = (v: boolean) => {
     setThree(v);
     try {
@@ -284,7 +330,9 @@ export default function BuildingView(props: Props) {
   };
   const go = () => {
     const center =
-      props.focus ?? (catalog.find((c) => c.id === city)?.center as XY);
+      props.focus ??
+      props.cityCenter ??
+      (catalog.find((c) => c.id === city)?.center as XY);
     map.easeTo({ center, zoom: 16, pitch: three ? 57 : 0, duration: 700 });
   };
   const status = hit ? structureRole(hit, category) : "";
@@ -352,39 +400,49 @@ export default function BuildingView(props: Props) {
           >
             Fullscreen
           </button>
-          <label>
-            <input
-              type="checkbox"
-              checked={illustrate}
-              onChange={(e) => setIllustrate(e.target.checked)}
-            />{" "}
-            Illustrative heights
-          </label>
-          <p>
-            Orange · competitor　Blue · complementary　Dashed green outline ·
-            screened　Purple · selected　Gray · other
-          </p>
-          <button
-            onClick={() => {
-              const f =
-                map
-                  .queryRenderedFeatures(undefined, { layers: [layer] })
-                  .find((f) => f.properties.screened) ||
-                map.queryRenderedFeatures(undefined, { layers: [layer] })[0];
-              if (f) inspect(f.properties as Feature);
-              else
-                setMessage(
-                  "Choose Street view or zoom into a neighborhood to inspect buildings.",
-                );
-            }}
-          >
-            Inspect visible building
-          </button>
-          {saved.map((f) => (
-            <button key={f.parent} onClick={() => inspect(f)}>
-              Saved · {f.label || f.parent}
-            </button>
-          ))}
+          {region ? (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={illustrate}
+                  onChange={(e) => setIllustrate(e.target.checked)}
+                />{" "}
+                Illustrative heights
+              </label>
+              <p>
+                Orange · competitor　Blue · complementary　Dashed green outline
+                · screened　Purple · selected　Gray · other
+              </p>
+              <button
+                onClick={() => {
+                  const f =
+                    map
+                      .queryRenderedFeatures(undefined, { layers: [layer] })
+                      .find((f) => f.properties.screened) ||
+                    map.queryRenderedFeatures(undefined, {
+                      layers: [layer],
+                    })[0];
+                  if (f) inspect(f.properties as Feature);
+                  else
+                    setMessage(
+                      "Choose Street view or zoom into a neighborhood to inspect buildings.",
+                    );
+                }}
+              >
+                Inspect visible building
+              </button>
+              {saved.map((f) => (
+                <button key={f.parent} onClick={() => inspect(f)}>
+                  Saved · {f.label || f.parent}
+                </button>
+              ))}
+            </>
+          ) : (
+            <p>
+              Mapped building shapes and estimated heights from OpenFreeMap.
+            </p>
+          )}
         </details>
       )}
       {message && !hit && <small role="status">{message}</small>}
@@ -484,7 +542,7 @@ export default function BuildingView(props: Props) {
                     [
                       JSON.stringify(
                         {
-                          release: region.release,
+                          release: region?.release,
                           city,
                           category,
                           building: hit,

@@ -60,6 +60,9 @@ export default function USCityPicker({
   }, [open]);
   function select(id: string) {
     setOpen(false);
+    try {
+      localStorage.setItem("geojeo:building-mode", "3d");
+    } catch {}
     onSelect(id);
   }
   function detect() {

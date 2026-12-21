@@ -66,6 +66,16 @@ export default function NationalWorkspace({
     [compared, setCompared] = useState<Entry[]>([]),
     [msg, setMsg] = useState("");
   const params = useSearchParams();
+  const [citySelection, setCitySelection] = useState(0);
+  const streetCenter = useMemo(() => {
+    const busiest = municipalAreas.reduce<CityArea | null>(
+      (best, area) => (!best || area[4] > best[4] ? area : best),
+      null,
+    );
+    return busiest
+      ? ([busiest[2], busiest[3]] as [number, number])
+      : city.point;
+  }, [municipalAreas, city.point]);
   const category = Math.max(
     0,
     profile?.counts.findIndex(
@@ -264,7 +274,10 @@ export default function NationalWorkspace({
             <h1>{discover ? "Discover opportunities" : "Location explorer"}</h1>
             <USCityPicker
               label={city.name + ", " + city.state}
-              onSelect={(id) => router.push(page + "?city=" + id)}
+              onSelect={(id) => {
+                if (id === city.id) setCitySelection((n) => n + 1);
+                router.push(page + "?city=" + id + "&view=buildings");
+              }}
             />
           </div>
           <div className="actions">
@@ -405,6 +418,9 @@ export default function NationalWorkspace({
         >
           <div className="market-map">
             <NationalMap
+              key={city.id + ":" + citySelection}
+              streetCenter={streetCenter}
+              openBuildings={params.get("view") === "buildings"}
               city={city}
               outline={outline}
               areas={areas}

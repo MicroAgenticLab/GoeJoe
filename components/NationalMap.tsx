@@ -11,6 +11,8 @@ import { collection, pt } from "@/lib/browser";
 
 type Props = {
   city: USCity;
+  streetCenter: [number, number];
+  openBuildings: boolean;
   outline: MultiPolygon | null;
   areas: CityArea[];
   topAreas: number[];
@@ -22,6 +24,8 @@ type Props = {
 };
 export default function NationalMap({
   city,
+  streetCenter,
+  openBuildings,
   outline,
   areas,
   topAreas,
@@ -67,9 +71,9 @@ export default function NationalMap({
     try {
       m = new ml.Map({
         container: host.current,
-        center: city.point,
-        zoom: 11,
-        ...(bounds.isEmpty()
+        center: openBuildings ? streetCenter : city.point,
+        zoom: openBuildings ? 16 : 11,
+        ...(openBuildings || bounds.isEmpty()
           ? {}
           : { bounds, fitBoundsOptions: { padding: 32, maxZoom: 15 } }),
         style: {
@@ -196,7 +200,7 @@ export default function NationalMap({
       m.remove();
       view.current = null;
     };
-  }, [city, outline]);
+  }, [city, outline, openBuildings, streetCenter]);
   useEffect(() => {
     if (!ready || !view.current) return;
     const source = view.current.getSource("areas") as
@@ -239,6 +243,7 @@ export default function NationalMap({
           <BuildingView
             city={city.id}
             map={view.current}
+            cityCenter={streetCenter}
             category={concept}
             selectedId={selected === null ? undefined : sites[selected]?.[3]}
             focus={

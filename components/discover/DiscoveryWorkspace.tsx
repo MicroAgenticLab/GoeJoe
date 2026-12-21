@@ -515,7 +515,9 @@ function Station({ cities }: { cities: City[] }) {
             <h1>Discover opportunities</h1>
             <USCityPicker
               label={city.name + ", TX"}
-              onSelect={(id) => router.push("/discover?city=" + id)}
+              onSelect={(id) =>
+                router.push("/discover?city=" + id + "&view=buildings")
+              }
             />
             <a className="outline" href={"/discover?city=" + city.id}>
               View whole city

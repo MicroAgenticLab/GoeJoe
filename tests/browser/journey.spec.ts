@@ -252,9 +252,20 @@ test("selects and detects a US city outside the detailed study areas", async ({
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ longitude: -80.1918, latitude: 25.7617 });
   await page.goto("/");
+  await page.getByRole("button", { name: "2D", exact: true }).click();
   await page.getByLabel("Choose city").click();
+  const buildingTile = page.waitForResponse(
+    (r) =>
+      r.url().startsWith("https://tiles.openfreemap.org/planet/") &&
+      r.url().endsWith(".pbf") &&
+      r.ok(),
+  );
   await page.getByRole("button", { name: "Detect my city" }).click();
   await expect(page.getByRole("heading", { name: "Miami, FL" })).toBeVisible();
+  await buildingTile;
+  await expect(
+    page.getByRole("button", { name: "3D", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/Miami-Dade County · 2023/)).toBeVisible();
   await page
     .getByRole("navigation")
@@ -270,6 +281,9 @@ test("selects and detects a US city outside the detailed study areas", async ({
   await expect(
     page.getByRole("heading", { name: "Portland, ME" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "3D", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("recalculates and saves a hypothetical competitor in the simulator", async ({
