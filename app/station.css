@@ -693,3 +693,11 @@
 .market-bar-track i { display:block; height:100%; background:#369879; }
 .market-bars li[data-tone=selected] .market-bar-track i { background:#3376a0; }
 .market-bars li[data-tone=expected] .market-bar-track i { background:repeating-linear-gradient(120deg,#6a8da6 0 4px,#b9ccda 4px 6px); }
+.evidence-chart {margin:10px 0; min-width:0;break-inside:avoid}
+.evidence-chart figcaption {font-weight:650;margin:0 0 7px;font-size:13px}
+.evidence-chart small,.county-comparison>small {color:var(--muted);font-size:12px}
+.evidence-chart .market-bars {margin-bottom:5px}
+.county-total {margin:10px 0;font-size:12px}
+.county-total strong {font-size:19px;font-variant-numeric:tabular-nums}
+.county-comparison figure {padding-top:8px;border-top:1px solid var(--line)}
+@media print { .market-bar-track,.market-bar-track i {print-color-adjust:exact} }

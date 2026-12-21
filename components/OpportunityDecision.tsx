@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import { Bars, ComparisonBars } from "./MarketCharts";
 import { benchmark } from "@/lib/discovery/finance";
 import { downloadReport } from "@/lib/report";
 import type { XY, Result } from "@/lib/model";
@@ -156,7 +157,38 @@ export default function OpportunityDecision(p: Props) {
           <div key={label}>
             <dt>{label}</dt>
             <dd>
-              {text}{" "}
+              {label === "Score breakdown" ? (
+                m ? (
+                  <>
+                    <ComparisonBars
+                      observed={m.observed}
+                      expected={m.expected}
+                    />
+                    <strong>
+                      Market gap · {(m.expected - m.observed).toFixed(1)}{" "}
+                      businesses
+                    </strong>
+                    <details>
+                      <summary>Calculation</summary>
+                      {text}
+                    </details>
+                  </>
+                ) : (
+                  <>
+                    <strong>{p.result?.score ?? "Unavailable"} / 100</strong>
+                    <Bars
+                      maximum={100}
+                      rows={factors.map((label, i) => ({
+                        label:
+                          label + " (" + (p.weights?.[i] ?? 0) + "% weight)",
+                        value: p.result?.components[i] ?? null,
+                      }))}
+                    />
+                  </>
+                )
+              ) : (
+                text
+              )}{" "}
               {label === "Estimated startup costs" && estimate && (
                 <a href={estimate.source} target="_blank" rel="noreferrer">
                   Benchmark source

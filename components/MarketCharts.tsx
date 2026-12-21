@@ -4,30 +4,74 @@ import { useState } from "react";
 
 type Row = {
   label: string;
-  value: number;
-  formatted: string;
+  value: number | null;
+  formatted?: string;
+  href?: string;
   tone?: "expected" | "selected";
 };
 
-function Bars({ rows, maximum }: { rows: Row[]; maximum: number }) {
+export function Bars({
+  rows,
+  maximum = Math.max(0, ...rows.map((r) => r.value ?? 0)),
+}: {
+  rows: Row[];
+  maximum?: number;
+}) {
   return (
     <ul className="market-bars">
       {rows.map((row) => (
         <li key={row.label} data-tone={row.tone}>
           <div>
-            <span>{row.label}</span>
-            <strong>{row.formatted}</strong>
+            <span>
+              {row.href ? <a href={row.href}>{row.label}</a> : row.label}
+            </span>
+            <strong>
+              {row.formatted ?? row.value?.toLocaleString() ?? "Unreported"}
+            </strong>
           </div>
-          <div className="market-bar-track" aria-hidden="true">
-            <i
-              style={{
-                width: (maximum > 0 ? (row.value / maximum) * 100 : 0) + "%",
-              }}
-            />
-          </div>
+          {row.value !== null && (
+            <div className="market-bar-track" aria-hidden="true">
+              <i
+                style={{
+                  width: (maximum > 0 ? (row.value / maximum) * 100 : 0) + "%",
+                }}
+              />
+            </div>
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+export function ComparisonBars({
+  observed,
+  expected,
+  maximum,
+  localLabel = "Observed",
+}: {
+  observed: number | null;
+  expected: number | null;
+  maximum?: number;
+  localLabel?: string;
+}) {
+  return (
+    <Bars
+      maximum={maximum}
+      rows={[
+        { label: localLabel, value: observed },
+        {
+          label: "Expected",
+          value: expected,
+          formatted:
+            expected?.toLocaleString(undefined, {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            }) ?? "Insufficient data",
+          tone: "expected",
+        },
+      ]}
+    />
   );
 }
 
@@ -67,24 +111,9 @@ export default function MarketCharts({
               {business} · {comparison.area}
             </span>
           </figcaption>
-          <Bars
-            maximum={Math.max(comparison.observed, comparison.expected)}
-            rows={[
-              {
-                label: "Observed",
-                value: comparison.observed,
-                formatted: comparison.observed.toLocaleString(),
-              },
-              {
-                label: "Expected",
-                value: comparison.expected,
-                formatted: comparison.expected.toLocaleString(undefined, {
-                  minimumFractionDigits: 1,
-                  maximumFractionDigits: 1,
-                }),
-                tone: "expected",
-              },
-            ]}
+          <ComparisonBars
+            observed={comparison.observed}
+            expected={comparison.expected}
           />
           <small>
             Observed counts mapped businesses. Expected applies the business mix

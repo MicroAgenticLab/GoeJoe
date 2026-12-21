@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import WorkspaceHeader, { useWorkspaceTheme } from "../WorkspaceHeader";
 import USCityPicker from "../USCityPicker";
 import type { Scenario, Outcome } from "@/lib/scenario";
+import { Bars, ComparisonBars } from "../MarketCharts";
 import ReportMap from "../ReportMap";
 import Architecture from "../Architecture";
 import Twins from "./Twins";
@@ -50,6 +51,42 @@ const due = [
   "Obtain build-out, equipment and insurance quotes",
   "Research customer demand and review the plan with legal and financial advisers",
 ];
+function RankingFactors({ op }: { op: Discovery["opportunities"][number] }) {
+  const factors = [
+    ["Representation gap", 55, op.evidence.gap],
+    ["Median peer similarity", 25, op.evidence.similarity],
+    ["Complementary place share", 10, op.evidence.complements],
+    ["Classified place share", 10, op.evidence.classified],
+  ] as const;
+  return (
+    <figure className="evidence-chart" aria-label="Ranking factor values">
+      <figcaption>
+        Factor values <small>(weight in parentheses)</small>
+      </figcaption>
+      <Bars
+        maximum={100}
+        rows={factors.map(([label, weight, n]) => ({
+          label: label + " (" + weight + "%)",
+          value: n * 100,
+          formatted: Math.round(n * 100) + "%",
+        }))}
+      />
+    </figure>
+  );
+}
+function PeerComparison({ op }: { op: Discovery["opportunities"][number] }) {
+  return (
+    <figure className="evidence-chart" aria-label="Peer market comparison">
+      <figcaption>{op.label} businesses</figcaption>
+      <ComparisonBars observed={op.observed} expected={op.expected} />
+      <small>
+        {op.peers.length} comparable markets, adjusted for commercial activity ·
+        Middle half of peer estimates: {op.lower.toFixed(1)}–
+        {op.upper.toFixed(1)}
+      </small>
+    </figure>
+  );
+}
 type Entry = {
   title: string;
   url: string;
@@ -693,30 +730,9 @@ function Station({ cities }: { cities: City[] }) {
                             <h3>Why this opportunity?</h3>
                             <details>
                               <summary>Ranking factors</summary>
-                              <p>
-                                Representation gap (55%) ·{" "}
-                                {Math.round(op.evidence.gap * 100)}%<br />
-                                Median peer similarity (25%) ·{" "}
-                                {Math.round(op.evidence.similarity * 100)}%
-                                <br />
-                                Complementary place share (10%) ·{" "}
-                                {Math.round(op.evidence.complements * 100)}%
-                                <br />
-                                Classified place share (10%) ·{" "}
-                                {Math.round(op.evidence.classified * 100)}%
-                              </p>
+                              <RankingFactors op={op} />
                             </details>
-                            <p>
-                              This area has <b>{op.observed}</b> mapped{" "}
-                              {op.label.toLowerCase()} businesses. Across{" "}
-                              {op.peers.length} comparable markets, the expected
-                              count is <b>{op.expected.toFixed(1)}</b> after
-                              adjusting for commercial activity.
-                            </p>
-                            <p>
-                              Middle half of peer estimates ·{" "}
-                              {op.lower.toFixed(1)}–{op.upper.toFixed(1)}
-                            </p>
+                            <PeerComparison op={op} />
                             <details>
                               <summary>
                                 Neighborhood Twins ({op.peers.length})
@@ -1230,19 +1246,9 @@ function Station({ cities }: { cities: City[] }) {
                   </tbody>
                 </table>
                 <h3>Opportunity score breakdown</h3>
-                <p>
-                  Market gap (55%) · {Math.round(op.gap * 100)}%. Peer
-                  similarity (25%) · {Math.round(op.evidence.similarity * 100)}
-                  %. Complementary share (10%) ·{" "}
-                  {Math.round(op.evidence.complements * 100)}%. Classified share
-                  (10%) · {Math.round(op.evidence.classified * 100)}%.
-                </p>
+                <RankingFactors op={op} />
                 <h3>Market evidence</h3>
-                <p>
-                  {op.observed} observed against {op.expected.toFixed(1)}{" "}
-                  expected. Middle half of peer estimates {op.lower.toFixed(1)}–
-                  {op.upper.toFixed(1)}.
-                </p>
+                <PeerComparison op={op} />
                 {op.peers.map((p) => (
                   <div key={p.point.join()}>
                     {p.city} · {p.point.map((n) => n.toFixed(3)).join(", ")} ·{" "}

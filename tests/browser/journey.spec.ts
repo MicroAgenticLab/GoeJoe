@@ -453,3 +453,28 @@ test("charts distinguish a selected area from Miami city totals", async ({
   await expect(comparison).toHaveCount(0);
   await expect(chart).toBeVisible();
 });
+
+test("county chart uses the same scale for Travis County industries", async ({
+  page,
+}) => {
+  await page.goto("/?city=austin");
+  const beverages = page.getByRole("figure", {
+    name: "Snack and nonalcoholic beverage bars",
+  });
+  const bakeries = page.getByRole("figure", { name: "Retail bakeries" });
+  await expect(beverages.getByRole("listitem").first()).toContainText("438");
+  await expect(beverages.getByRole("listitem").last()).toContainText("486.2");
+  await expect(bakeries.getByRole("listitem").first()).toContainText("33");
+  await expect(bakeries.getByRole("listitem").last()).toContainText("49.1");
+  const widths = await page
+    .locator(".county-comparison .market-bar-track i")
+    .evaluateAll((bars) =>
+      bars.map((bar) => parseFloat((bar as HTMLElement).style.width)),
+    );
+  expect(widths[1]).toBe(100);
+  expect(widths[0] / widths[2]).toBeCloseTo(438 / 33, 2);
+  await page.getByText("How areas are compared", { exact: true }).click();
+  await expect(
+    page.getByRole("figure", { name: "Mapped places by coverage" }),
+  ).toContainText("79,447");
+});

@@ -22,7 +22,7 @@ import { workspaceLink, type Preferences } from "@/lib/workspace-link";
 import { scopedAreas, type AreaScope } from "@/lib/area-scope";
 
 import { Dialog } from "./Dialog";
-import MarketCharts from "./MarketCharts";
+import MarketCharts, { Bars, ComparisonBars } from "./MarketCharts";
 import NationalMap from "./NationalMap";
 import USCityPicker from "./USCityPicker";
 import type { USCity, countyMarket, cityMarket } from "@/lib/us-cities";
@@ -573,13 +573,33 @@ export default function NationalWorkspace({
                     />
                     <details>
                       <summary>How areas are compared</summary>
-                      <p>
-                        {areas.length.toLocaleString()} grid cells contain
-                        mapped places in this selection. Each cell spans 0.025°.
-                        Outskirts extend 5 km beyond city limits. Unnumbered
-                        dots mark the average location of mapped places in each
-                        cell. Areas rank by expected minus observed businesses.
-                      </p>
+                      <figure
+                        className="evidence-chart"
+                        aria-label="Mapped places by coverage"
+                      >
+                        <figcaption>Mapped places by coverage</figcaption>
+                        <Bars
+                          rows={[
+                            {
+                              label: "Inside city limits",
+                              value: municipalAreas.reduce(
+                                (n, a) => n + a[4],
+                                0,
+                              ),
+                            },
+                            {
+                              label: "Within 5 km outside",
+                              value: fringe.reduce((n, a) => n + a[4], 0),
+                            },
+                          ]}
+                        />
+                      </figure>
+                      <small>
+                        {areas.length.toLocaleString()} occupied grid cells in
+                        this selection · 0.025° per cell. Dots mark average
+                        mapped locations. Areas rank by expected minus observed
+                        count.
+                      </small>
                     </details>
                     {discover && (
                       <>
@@ -591,19 +611,33 @@ export default function NationalWorkspace({
                                 {o.key.replaceAll("_", " ")} ·{" "}
                                 {Math.round(o.gap * 100)}% below peers
                               </summary>
-                              <p>
-                                {o.observed} observed within the boundary,{" "}
-                                {o.expected.toFixed(1)} expected from{" "}
-                                {o.peers.length} peer localities.
-                              </p>
-                              {o.peers.map((p) => (
-                                <p key={p.id}>
-                                  <a href={"/discover?city=" + p.id}>
-                                    {p.city}, {p.state}
-                                  </a>{" "}
-                                  · {p.count} observed
-                                </p>
-                              ))}
+                              <figure
+                                className="evidence-chart"
+                                aria-label={
+                                  o.key.replaceAll("_", " ") +
+                                  " peer comparison"
+                                }
+                              >
+                                <figcaption>
+                                  Businesses inside city limits
+                                </figcaption>
+                                <ComparisonBars
+                                  observed={o.observed}
+                                  expected={o.expected}
+                                />
+                              </figure>
+                              <details>
+                                <summary>
+                                  {o.peers.length} peer localities
+                                </summary>
+                                <Bars
+                                  rows={o.peers.map((p) => ({
+                                    label: p.city + ", " + p.state,
+                                    value: p.count,
+                                    href: "/discover?city=" + p.id,
+                                  }))}
+                                />
+                              </details>
                             </details>
                           ))
                         ) : (
@@ -622,35 +656,50 @@ export default function NationalWorkspace({
                     Gazetteer entry.
                   </p>
                 )}
-                <h3>County market comparison</h3>
-                <p>
-                  {market.county?.name ?? "County unassigned"} · 2023 County
-                  Business Patterns
-                </p>
-                <p>
-                  {market.county?.total?.toLocaleString() ?? "Unreported"}{" "}
-                  employer establishments. Figures describe the county
-                  containing the city reference point. Cities can span several
-                  counties.
-                </p>
-                {market.industries.map((i) => (
-                  <div key={i.name}>
-                    <b>{i.name}</b>
-                    <p>
-                      {i.observed ?? "Unreported"} local ·{" "}
-                      {i.expected?.toFixed(1) ?? "Insufficient data"} expected
-                      across {i.peers} comparable counties.
-                    </p>
+                <section className="county-comparison">
+                  <h3>County market comparison</h3>
+                  <small>
+                    {market.county?.name ?? "County unassigned"} · 2023 County
+                    Business Patterns
+                  </small>
+                  <div className="county-total">
+                    <strong>
+                      {market.county?.total?.toLocaleString() ?? "Unreported"}
+                    </strong>{" "}
+                    employer establishments
                   </div>
-                ))}
+                  {market.industries.map((i) => (
+                    <figure
+                      className="evidence-chart"
+                      aria-label={i.name}
+                      key={i.name}
+                    >
+                      <figcaption>{i.name}</figcaption>
+                      <ComparisonBars
+                        localLabel="Local"
+                        observed={i.observed}
+                        expected={i.expected}
+                        maximum={Math.max(
+                          0,
+                          ...market.industries.flatMap((group) => [
+                            group.observed ?? 0,
+                            group.expected ?? 0,
+                          ]),
+                        )}
+                      />
+                      <small>{i.peers} comparable counties</small>
+                    </figure>
+                  ))}
+                  {!market.industries.length && (
+                    <p>Industry comparison unavailable for this county.</p>
+                  )}
+                </section>
                 <details>
                   <summary>Coverage and sources</summary>
                   <p>
-                    Peer counties have similar employer establishment totals.
-                    Expected counts scale the median reported industry share to
-                    this county. Missing counts stay unknown. Detailed
-                    neighborhood and building screening is available in Austin,
-                    Round Rock and Georgetown.
+                    County figures use the county containing the city reference
+                    point. Expected counts apply the median industry share from
+                    similarly sized counties. A city can span multiple counties.
                   </p>
                   <a href="https://www.census.gov/programs-surveys/cbp.html">
                     County Business Patterns
@@ -688,14 +737,30 @@ export default function NationalWorkspace({
                     onChange={(e) => setChange(e.target.valueAsNumber)}
                   />
                 </label>
-                <p aria-live="polite">
-                  {validChange
-                    ? "Observed " +
-                      observed +
-                      " → simulated " +
-                      (observed + change)
-                    : "Enter a whole number that leaves at least zero businesses."}
-                </p>
+                <div aria-live="polite">
+                  {validChange ? (
+                    <figure
+                      className="evidence-chart"
+                      aria-label="Simulated business count"
+                    >
+                      <figcaption>Business count after the change</figcaption>
+                      <Bars
+                        rows={[
+                          { label: "Observed", value: observed },
+                          {
+                            label: "Simulated",
+                            value: observed + change,
+                            tone: "selected",
+                          },
+                        ]}
+                      />
+                    </figure>
+                  ) : (
+                    <p>
+                      Enter a whole number that leaves at least zero businesses.
+                    </p>
+                  )}
+                </div>
               </>
             )}
             {detailed && (
