@@ -8,6 +8,8 @@ from pathlib import Path
 
 import h3
 from source import connect
+from shapely.geometry import Point, shape
+from shapely.strtree import STRtree
 
 models = json.loads(Path("config/building-models.json").read_text())
 settings = json.loads(Path("config/building-display.json").read_text())
@@ -36,7 +38,7 @@ for city, model in models.items():
         [str(shp), geoid],
     )
     db.execute(
-        """CREATE OR REPLACE TEMP TABLE premises AS SELECT b.id,b.geom,b.height,b.num_floors,b.min_height,b.min_floor,
+        """CREATE OR REPLACE TEMP TABLE premises AS SELECT b.id,b.name AS building_name,CASE WHEN count(DISTINCT lower(trim(p.address)))=1 THEN min(p.address) END AS address,min(p.name) AS landmark,b.geom,b.height,b.num_floors,b.min_height,b.min_floor,
         list_distinct(flatten(list(list_concat(p.tags,[p.category,p.basic])))) AS tags
         FROM building b JOIN place p ON ST_Contains(b.geom,p.geom)
         WHERE ST_IsValid(b.geom) AND ST_Intersects(b.geom,ST_MakeEnvelope(?,?,?,?))
@@ -47,7 +49,7 @@ for city, model in models.items():
     )
     rows = db.execute(
         """WITH shapes AS (
-        SELECT b.id,b.tags,coalesce(p.geom,b.geom) AS geom,b.geom AS parent,
+        SELECT b.id,b.tags,b.building_name,b.address,b.landmark,coalesce(p.geom,b.geom) AS geom,b.geom AS parent,
             CASE WHEN p.id IS NULL THEN b.min_height ELSE p.min_height END AS mh,
             CASE WHEN p.id IS NULL THEN b.min_floor ELSE p.min_floor END AS mf,
             CASE WHEN p.id IS NULL THEN b.height ELSE p.height END AS h,
@@ -56,7 +58,7 @@ for city, model in models.items():
         anchors AS (SELECT *,ST_PointOnSurface(geom) AS pt FROM shapes)
         SELECT id,ST_X(pt),ST_Y(pt),greatest(0,coalesce(mh,mf*?,0)) +
             CASE WHEN h>0 THEN h WHEN floors>0 THEN floors*? ELSE ? END,
-            tags,ST_Covers(boundary.geom,pt)
+            tags,ST_Covers(boundary.geom,pt),building_name,address,landmark
         FROM anchors,boundary WHERE ST_Contains(parent,pt) AND ST_Contains(anchors.geom,pt)
         AND ST_Covers(belt,ST_Transform(pt,'EPSG:4326','EPSG:32614',always_xy:=true))
         ORDER BY ST_Area(anchors.geom) DESC,id,ST_X(pt),ST_Y(pt)""",
@@ -70,7 +72,15 @@ for city, model in models.items():
     anchors = []
     w, s, e, n = city_config[city]["bounds"]
     food = {"coffee_shop", "bakery", "restaurant", "cafe"}
-    for ident, x, y, roof, tags, municipal in rows:
+    info = {}
+    labels_file = city_config[city].get("labels")
+    neighborhoods = (
+        json.loads((Path("public") / labels_file.lstrip("/")).read_text())["features"]
+        if labels_file
+        else []
+    )
+    neighborhood_index = STRtree([shape(f["geometry"]) for f in neighborhoods])
+    for ident, x, y, roof, tags, municipal, name, address, landmark in rows:
         tags = set(tags)
         compatible = [k for k in categories if k in tags or (k in food and tags & food)]
         if not compatible:
@@ -88,8 +98,38 @@ for city, model in models.items():
                 bucket.setdefault(k, index)
         if any(index in b.values() for b in buckets):
             anchors.append([x, y, round(roof, 2), ident])
+            matches = neighborhood_index.query(Point(x, y), predicate="within")
+            neighborhood = (
+                neighborhoods[int(min(matches))]["properties"]["name"]
+                if len(matches)
+                else None
+            )
+            location = name or address or ("Near " + landmark if landmark else None)
+            label = " · ".join(v for v in [neighborhood, location] if v)
+            info[ident] = dict(name=label or None, address=address, nearby={})
+    db.execute(
+        """CREATE OR REPLACE TEMP TABLE selected AS SELECT
+        unnest(?) AS id, ST_Transform(ST_Point(unnest(?),unnest(?)), 'EPSG:4326','EPSG:32614',always_xy:=true) AS pt""",
+        [[a[i] for a in anchors] for i in (3, 0, 1)],
+    )
+    db.execute(
+        """CREATE OR REPLACE TEMP TABLE shops AS SELECT id,name,
+        list_intersect(list_concat(tags,[category,basic]),?) AS types,
+        ST_Transform(geom,'EPSG:4326','EPSG:32614',always_xy:=true) AS pt FROM place""",
+        [categories],
+    )
+    nearby = db.execute("""WITH matches AS (SELECT a.id, p.id AS place_id,p.name,unnest(p.types) AS category,
+        round(ST_Distance(a.pt,p.pt))::INTEGER AS meters
+        FROM selected a JOIN shops p ON ST_DWithin(a.pt,p.pt,1000))
+        SELECT id,category,name,meters FROM matches QUALIFY
+        row_number() OVER (PARTITION BY id,category ORDER BY meters,place_id)<=3
+        ORDER BY id,category,meters,place_id""").fetchall()
+    for ident, category, name, meters in nearby:
+        info[ident]["nearby"].setdefault(category, []).append([name, meters])
     blob = gzip.compress(
-        json.dumps(dict(anchors=anchors, **grids), separators=(",", ":")).encode(),
+        json.dumps(
+            dict(anchors=anchors, info=info, **grids), separators=(",", ":")
+        ).encode(),
         mtime=0,
     )
     name = f"{city}.{hashlib.sha256(blob).hexdigest()[:12]}.json.gz"

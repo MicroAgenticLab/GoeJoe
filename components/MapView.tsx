@@ -1,4 +1,6 @@
 "use client";
+import RankMarkers from "./RankMarkers";
+import MapLegend from "./MapLegend";
 import ReportMap from "./ReportMap";
 import BuildingView, { buildingHit } from "./BuildingView";
 import { useEffect, useRef, useState } from "react";
@@ -18,7 +20,6 @@ import {
   Layers3,
   Check,
   Maximize,
-  Hexagon,
   Navigation2,
   Pencil,
   Undo2,
@@ -447,44 +448,12 @@ export default function MapView(props: Props) {
             "text-halo-width": 1.8,
           },
         });
-        m.addLayer({
-          id: "rank-halo",
-          source: "ranks",
-          type: "circle",
-          paint: {
-            "circle-radius": 18,
-            "circle-color": "#429b76",
-            "circle-opacity": 0.2,
-          },
-        });
+        // Ground hit target for canvas input. Accessible rank buttons render at roof height.
         m.addLayer({
           id: "rank-dot",
           source: "ranks",
           type: "circle",
-          paint: {
-            "circle-radius": 12,
-            "circle-color": ["case", ["get", "faded"], "#749787", "#167451"],
-            "circle-stroke-color": "#fff",
-            "circle-stroke-width": 2,
-          },
-        });
-        m.addLayer({
-          id: "rank-number",
-          source: "ranks",
-          type: "symbol",
-          layout: {
-            "symbol-placement": "point",
-            "symbol-height-offset": ["get", "roof"],
-            "text-field": ["to-string", ["get", "rank"]],
-            "text-font": font,
-            "text-size": 12,
-            "text-allow-overlap": true,
-          },
-          paint: {
-            "text-color": "#fff",
-            "text-halo-color": "#175b42",
-            "text-halo-width": 2,
-          },
+          paint: { "circle-radius": 12, "circle-opacity": 0 },
         });
         m.addLayer({
           id: "selected-dot",
@@ -533,7 +502,7 @@ export default function MapView(props: Props) {
       }
       if (!m.getLayer("rank-dot")) return;
       const hit = m.queryRenderedFeatures(e.point, {
-        layers: ["rank-number", "rank-dot", "competitors", "partners", "other"],
+        layers: ["rank-dot", "competitors", "partners", "other"],
       })[0];
       if (hit?.source === "ranks") {
         const z = p.data.zones[Number(hit.properties.rank) - 1];
@@ -690,23 +659,19 @@ export default function MapView(props: Props) {
         );
   }, [props.layers, ready, props.meta]);
   useEffect(() => {
-    if (ready && props.focus)
+    if (
+      ready &&
+      props.focus &&
+      !latest.current.data.zones.some(
+        (z) => z.point.join() === props.focus?.point.join(),
+      )
+    )
       map.current?.easeTo({
         center: props.focus.point,
         zoom: Math.max(13, map.current.getZoom()),
         duration: 500,
       });
   }, [props.focus, ready]);
-  useEffect(() => {
-    const m = map.current;
-    if (ready && m?.getLayer("rank-halo"))
-      m.setPaintProperty("rank-halo", "circle-radius", [
-        "case",
-        ["==", ["get", "id"], props.hovered ?? ""],
-        26,
-        18,
-      ]);
-  }, [ready, props.hovered]);
   function fitResults() {
     const points = props.data.zones.map((z) => z.point);
     if (!points.length) return;
@@ -735,8 +700,30 @@ export default function MapView(props: Props) {
       className={"mapframe " + (props.draw ? "drawing" : "")}
     >
       <div className="mapcanvas" ref={container} />
+      {ready && map.current && !props.draw && (
+        <RankMarkers
+          map={map.current}
+          pins={props.data.zones.map((z) => ({
+            point: z.point,
+            roof: z.roof,
+            name: z.name,
+            selected: z.point.join() === props.selected?.point.join(),
+          }))}
+          onSelect={(i) => {
+            const z = props.data.zones[i];
+            props.onPoint(z.point, z.name);
+          }}
+        />
+      )}
       {ready && (
         <BuildingView
+          selectionVersion={props.focus}
+          overhead
+          opportunityFocus={
+            props.data.zones.find(
+              (z) => z.point.join() === props.focus?.point.join(),
+            )?.point
+          }
           city={props.cityId}
           map={map.current}
           category={props.category}
@@ -885,23 +872,7 @@ export default function MapView(props: Props) {
           </button>
         </div>
       )}
-      <div className="maplegend">
-        <span>
-          <Hexagon size={11} fill="#73bb96" color="#388362" /> Opportunity
-        </span>
-        <span>
-          <i className="dot orange" /> Competitor
-        </span>
-        <span>
-          <i className="dot partner-ring" /> Complementary
-        </span>
-        {props.selected && (
-          <span>
-            <i className="dot site-ring" />
-            {props.radius} mi radius
-          </span>
-        )}
-      </div>
+      <MapLegend study />
       <div className="attribution">
         <a href="/licenses/NOTICE.txt" target="_blank" rel="noreferrer">
           © Overture Maps Foundation · © OpenStreetMap contributors

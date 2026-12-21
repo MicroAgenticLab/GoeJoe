@@ -10,6 +10,7 @@ const config: NextConfig = {
       "./data/**/*.gz",
     ],
     "/api/discover": ["./public/data/**/*.json*", "./data/**/*.gz"],
+    "/api/opportunity": ["./data/site-anchors/*.gz"],
     "/api/cities": ["./data/us/*.gz"],
     "/api/simulate": [
       "./data/site-anchors/*.gz",

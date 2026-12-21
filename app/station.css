@@ -668,3 +668,28 @@
 .market-drawer-body{padding:0 10px 12px;font-size:13px}.market-drawer-body>*+*{margin-top:10px}.market-drawer-body .rankings{display:grid;gap:6px;margin-top:6px}.market-grid.collapsed .panel-title>:not(button){display:none}
 @media(max-width:780px){.market-station{height:auto;min-height:calc(100dvh - 88px)}.market-grid,.market-grid.collapsed{display:flex;flex-direction:column;flex:none}.market-map{height:53dvh;min-height:280px}.market-drawer{max-height:46dvh;border-top:1px solid var(--line)}.market-grid.collapsed .panel-title>:not(button){display:block}.market-settings select{max-width:155px}.market-filters{gap:6px}.market-settings label{font-size:11px}.market-overview .overview-top{flex-wrap:wrap}.study-access{margin-left:0}.market-station .station-toolbar{flex-wrap:wrap}}
 @media print{.market-station,.market-grid,.market-drawer{height:auto;max-height:none;overflow:visible;display:block}.market-filters,.market-map{display:none}}
+
+.rank-overlay{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.rank-overlay .rank-badge,.rank .rank-index{display:inline-grid;place-items:center;background:#FFD600;color:#101010;border:2px solid #282820;border-radius:50%;font-weight:800;font-variant-numeric:tabular-nums}
+.rank-overlay .rank-badge{position:absolute;transform:translate(-50%,-50%);width:40px;height:40px;padding:0;pointer-events:auto;cursor:pointer;box-shadow:0 2px 5px #0005;font:800 17px/1 system-ui}
+.rank-overlay .rank-badge[hidden]{display:none}.rank-overlay .rank-badge b{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;background:#FFD600;color:#111}
+.rank-badge i{position:absolute;left:50%;top:50%;height:2px;background:#29291f;transform-origin:left}
+.rank-overlay .rank-badge[aria-pressed=true]{width:46px;height:46px;outline:3px solid #865ac0;z-index:1}.rank-overlay .rank-badge:focus-visible{outline:3px solid #0071c2}
+.rank .rank-index{min-width:28px;height:28px;font-size:13px}.rank.picked .rank-index{outline:2px solid #865ac0}
+.geo-map-key{position:absolute;right:10px;bottom:34px;z-index:3;background:var(--paper,#fff);color:var(--ink,#16231c);border:1px solid var(--line,#bac6bf);border-radius:6px;padding:5px 8px;font-size:12px}.geo-map-key summary{cursor:pointer;font-weight:650}.geo-map-key ul{list-style:none;padding:0;margin:6px 0;display:grid;gap:4px}.geo-map-key li{display:flex;align-items:center;gap:6px}.geo-map-key i{width:10px;height:10px;border-radius:50%;border:1px solid #3337}
+.opportunity-decision{padding:10px;border:1px solid var(--line);border-radius:6px}.opportunity-decision h3{font-size:16px}.opportunity-decision dl{margin:8px 0}.opportunity-decision dt{font-weight:700;margin-top:8px}.opportunity-decision dd{margin:2px 0}.opportunity-decision .actions{display:flex;gap:5px;flex-wrap:wrap}
+
+.market-charts { display:grid; gap:14px; }
+.market-charts figure { margin:0; padding:12px 0 0; border-top:1px solid var(--line); }
+.market-charts figcaption { margin-bottom:10px; }
+.market-charts figcaption h3 { margin:0 0 2px; font-size:14px; }
+.market-charts figcaption span,.market-charts small { color:var(--muted); font-size:12px; }
+.market-charts small { display:block; margin-top:8px; line-height:1.45; }
+.market-bars { display:grid; gap:8px; list-style:none; padding:0; margin:0 0 10px; }
+.market-bars li>div:first-child { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+.market-bars li span::first-letter { text-transform:uppercase; }
+.market-bars strong { font-variant-numeric:tabular-nums; }
+.market-bar-track { margin-top:3px; height:7px; overflow:hidden; background:var(--sub); border-radius:2px; }
+.market-bar-track i { display:block; height:100%; background:#369879; }
+.market-bars li[data-tone=selected] .market-bar-track i { background:#3376a0; }
+.market-bars li[data-tone=expected] .market-bar-track i { background:repeating-linear-gradient(120deg,#6a8da6 0 4px,#b9ccda 4px 6px); }

@@ -18,37 +18,14 @@ test("an entrepreneur explores, compares, saves and exports a site", async ({
   await page.getByRole("button", { name: "Find opportunities" }).click();
   await expect(page.locator(".rank")).toHaveCount(6);
   await expect(page.locator(".rankings")).toHaveAttribute("aria-busy", "false");
-  // Project a real ranked cell into the map's reset extent and click its native layer.
-  await expect(page.locator('.mapframe[data-ready="true"]')).toBeVisible();
-  const response = await page.request.get("/api/explore");
-  const { manifest, initial } = await response.json();
-  const canvas = page.locator("canvas.maplibregl-canvas");
-  const box = await canvas.boundingBox();
-  if (!box) throw Error("Map did not render");
-  const mercator = (lng: number, lat: number) => [
-    (lng + 180) / 360,
-    (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2,
-  ];
-  const [west, south, east, north] = manifest.bounds;
-  const [x0, y0] = mercator(west, north),
-    [x1, y1] = mercator(east, south);
-  const scale = Math.min(
-    (box.width - 72) / (x1 - x0),
-    (box.height - 72) / (y1 - y0),
-    512 * 2 ** 13,
-  );
+  const { initial } = await (await page.request.get("/api/explore")).json();
   const chosen = initial.zones[2];
-  const [mx, my] = mercator(chosen.point[0], chosen.point[1]);
-  const position = {
-    x: box.width / 2 + (mx - (x0 + x1) / 2) * scale,
-    y: box.height / 2 + (my - (y0 + y1) / 2) * scale,
-  };
-  await expect(async () => {
-    await canvas.click({ position });
-    await expect(page.locator(".overview h2")).toContainText(chosen.name, {
-      timeout: 1500,
-    });
-  }).toPass({ timeout: 10000 });
+  const pin = page.getByRole("button", { name: /^Rank 3:/ });
+  await pin.click();
+  await expect(page.locator(".overview h2")).toContainText(chosen.name);
+  await expect(
+    page.getByRole("region", { name: "Opportunity decision" }),
+  ).toBeVisible();
   await page.locator(".rank").nth(1).click();
   await expect(page.locator(".rank.picked")).toHaveCount(1);
   await page.getByRole("button", { name: "View analysis" }).click();
@@ -89,7 +66,10 @@ test("an entrepreneur explores, compares, saves and exports a site", async ({
     .click();
   await expect(page.getByText("Review streets on foot")).toBeVisible();
   await page.getByLabel("Close dialog").click();
-  await page.getByRole("button", { name: "Export report" }).click();
+  await page
+    .locator(".station-toolbar")
+    .getByRole("button", { name: "Export report" })
+    .click();
   const downloaded = page.waitForEvent("download");
   await page.getByRole("button", { name: /Download CSV/ }).click();
   expect((await downloaded).suggestedFilename()).toMatch(/\.csv$/);
@@ -262,6 +242,10 @@ test("selects and detects a US city outside the detailed study areas", async ({
   );
   await page.getByRole("button", { name: "Detect my city" }).click();
   await expect(page.getByRole("heading", { name: "Miami, FL" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "2D", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".rank").first().click();
   await buildingTile;
   await expect(
     page.getByRole("button", { name: "3D", exact: true }),
@@ -282,7 +266,7 @@ test("selects and detects a US city outside the detailed study areas", async ({
     page.getByRole("heading", { name: "Portland, ME" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "3D", exact: true }),
+    page.getByRole("button", { name: "2D", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -371,13 +355,16 @@ test("loads real 3D buildings across cities and preserves viewing mode", async (
     await page.goto("/?city=" + city);
     const buttons = page.locator(".building-control");
     await expect(
-      buttons.getByRole("button", { name: "3D", exact: true }),
+      buttons.getByRole("button", { name: "2D", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     const tile = page.waitForResponse(
       (r) =>
         r.url().includes("/city-models/" + city + "/") && r.status() === 200,
     );
-    await buttons.getByRole("button", { name: "Street view" }).click();
+    await page.locator(".rank-badge").first().click();
+    await expect(
+      buttons.getByRole("button", { name: "3D", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
     await tile;
     await buttons.getByText("Building controls", { exact: true }).click();
     await expect(async () => {
@@ -402,4 +389,67 @@ test("loads real 3D buildings across cities and preserves viewing mode", async (
     page.getByRole("button", { name: "2D", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
+});
+
+test("citywide badges remain distinct and open a sourced decision report", async ({
+  page,
+}) => {
+  await page.goto("/?city=austin");
+  const pins = page.locator(".rank-badge:visible");
+  await expect(pins).toHaveCount(6);
+  await expect(pins.first()).toHaveCSS("background-color", "rgb(255, 214, 0)");
+  await expect(async () => {
+    const points = await pins.evaluateAll((nodes) =>
+      nodes.map((n) => {
+        const r = n.getBoundingClientRect();
+        return [r.x, r.y];
+      }),
+    );
+    expect(
+      points.every(([x, y], i) =>
+        points.every(([a, b], j) => i === j || Math.hypot(x - a, y - b) >= 40),
+      ),
+    ).toBe(true);
+  }).toPass();
+  await page.getByText("Map legend", { exact: true }).click();
+  await expect(page.getByText("Marker cluster", { exact: true })).toBeVisible();
+  await pins.nth(1).click();
+  const decision = page.getByRole("region", { name: "Opportunity decision" });
+  await expect(decision).toContainText("Opportunity 2");
+  await expect(decision).toContainText("Market gap");
+  await expect(
+    decision.getByRole("link", { name: "Benchmark source" }),
+  ).toHaveAttribute("href", /^https:/);
+  await expect(page.locator(".rank.picked .rank-index")).toHaveText("2");
+  const downloaded = page.waitForEvent("download");
+  await decision.getByRole("button", { name: "Export report" }).click();
+  expect((await downloaded).suggestedFilename()).toMatch(/csv$/);
+  await decision.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Austin");
+});
+
+test("charts distinguish a selected area from Miami city totals", async ({
+  page,
+}) => {
+  await page.goto("/?city=miami");
+  const chart = page.getByRole("figure", {
+    name: "Business counts inside city limits",
+  });
+  await expect(chart.getByRole("listitem")).toHaveCount(5);
+  await chart.getByRole("button", { name: "Show all 15 categories" }).click();
+  await expect(chart.getByRole("listitem")).toHaveCount(15);
+  await expect(
+    chart.getByRole("listitem").filter({ hasText: "restaurant" }),
+  ).toContainText("2,808");
+  await page
+    .getByLabel("Market area", { exact: true })
+    .selectOption({ index: 1 });
+  const comparison = page.getByRole("figure", {
+    name: "Observed and expected businesses",
+  });
+  await expect(comparison.getByRole("listitem")).toHaveCount(2);
+  await expect(comparison).toContainText("Expected");
+  await page.getByRole("button", { name: "Show whole city" }).click();
+  await expect(comparison).toHaveCount(0);
+  await expect(chart).toBeVisible();
 });

@@ -515,9 +515,7 @@ function Station({ cities }: { cities: City[] }) {
             <h1>Discover opportunities</h1>
             <USCityPicker
               label={city.name + ", TX"}
-              onSelect={(id) =>
-                router.push("/discover?city=" + id + "&view=buildings")
-              }
+              onSelect={(id) => router.push("/discover?city=" + id)}
             />
             <a className="outline" href={"/discover?city=" + city.id}>
               View whole city
@@ -612,16 +610,6 @@ function Station({ cities }: { cities: City[] }) {
                 onArea={locate}
                 onBuilding={selectSite}
               />
-              <div className="dna-legend">
-                <span>Study boundary</span>
-                {op && (
-                  <>
-                    <span>● Candidate building</span>
-                    <span>● Competitor</span>
-                    <span>● Complementary</span>
-                  </>
-                )}
-              </div>
             </div>
             <aside
               className={"dna-results-panel" + (drawerOpen ? "" : " folded")}

@@ -64,6 +64,9 @@ type Props = {
   selectedId?: string;
   focus?: XY;
   cityCenter?: XY;
+  overhead?: boolean;
+  selectionVersion?: number | { point: XY } | null;
+  opportunityFocus?: XY;
   onAnalyze: (p: XY, id: string) => void;
   onPick?: (id: string) => void;
   skipPick?: boolean;
@@ -72,7 +75,7 @@ export default function BuildingView(props: Props) {
   const { map, city, category, selectedId } = props,
     region = regions[city];
   const latest = useRef(props);
-  const [three, setThree] = useState(true),
+  const [three, setThree] = useState(!props.overhead),
     [illustrate, setIllustrate] = useState(true),
     [hit, setHit] = useState<Feature | null>(null),
     [picked, setPicked] = useState(""),
@@ -85,11 +88,14 @@ export default function BuildingView(props: Props) {
   }, [props]);
   useEffect(() => {
     try {
-      setThree(localStorage.getItem("geojeo:building-mode") !== "2d");
+      setThree(
+        !props.overhead &&
+          localStorage.getItem("geojeo:building-mode") !== "2d",
+      );
       const records = JSON.parse(localStorage.getItem(key) || "[]");
       setSaved(Array.isArray(records) ? records : []);
     } catch {}
-  }, [key]);
+  }, [key, props.overhead]);
   useEffect(() => {
     if (!map || region) return;
     const source = "basemap-buildings";
@@ -264,30 +270,38 @@ export default function BuildingView(props: Props) {
         "visibility",
         three ? "visible" : "none",
       );
-    for (const id of ["rank-number", "area-rank"]) {
-      if (map.getLayer(id))
-        map.setLayoutProperty(
-          id,
-          "symbol-height-offset",
-          three
-            ? [
-                "interpolate",
-                ["linear"],
-                ["zoom"],
-                14,
-                0,
-                14.8,
-                ["get", "roof"],
-              ]
-            : 0,
-        );
-    }
     map.easeTo({
+      ...(three && latest.current.opportunityFocus
+        ? { center: latest.current.opportunityFocus, zoom: 16 }
+        : {}),
       pitch: three ? 57 : 0,
       bearing: three ? -25 : 0,
       duration: 600,
     });
   }, [map, three, region]);
+  const focusX = props.opportunityFocus?.[0],
+    focusY = props.opportunityFocus?.[1];
+  useEffect(() => {
+    if (!map) return;
+    if (focusX === undefined || focusY === undefined) {
+      if (
+        typeof props.selectionVersion === "number" &&
+        props.selectionVersion > 0
+      )
+        setThree(false);
+      return;
+    }
+    setThree(true);
+    setHit(null);
+    setPicked("");
+    map.easeTo({
+      center: [focusX, focusY],
+      zoom: 16,
+      pitch: 57,
+      bearing: -25,
+      duration: 650,
+    });
+  }, [map, focusX, focusY, props.selectionVersion]);
   useEffect(() => {
     if (!map?.getLayer(layer)) return;
     const tags = (t: string): ExpressionSpecification => [

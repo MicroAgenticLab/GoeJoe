@@ -109,6 +109,7 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   if (!res.ok) throw Error(body?.error ?? "Request failed. Please try again.");
   return body;
 }
+import OpportunityDecision from "./OpportunityDecision";
 export default function Workspace({
   meta,
   initial,
@@ -360,6 +361,10 @@ export default function Workspace({
       setMessage("City detection is unavailable. Search by city or state.");
     }
   }
+  const [decisionId, setDecisionId] = useState<string | null>(null);
+  const decision = data.zones.find(
+    (z) => z.id === decisionId && z.point.join() === point?.point.join(),
+  );
   function select(coords: XY, label = "", fly = true) {
     if (!withinBounds(coords, meta.bounds)) {
       if (label === "My location") {
@@ -373,6 +378,14 @@ export default function Workspace({
     const loc = { point: coords, name: label };
     setPoint(loc);
     const zone = data.zones.find((z) => distance(z.point, coords) < 0.00001);
+    setDecisionId(zone?.id ?? null);
+    if (zone) {
+      setLayout((l) => (l.right ? l : { ...l, right: true }));
+      if (window.matchMedia("(max-width:960px)").matches) {
+        setCardList(true);
+        setMobileControls(false);
+      }
+    }
     if (zone)
       document
         .getElementById("rank-" + zone.id)
@@ -788,6 +801,24 @@ export default function Workspace({
                 </button>
               </div>
               <div className="result-body">
+                {decision && (
+                  <OpportunityDecision
+                    key={decision.id + category}
+                    city={cityId}
+                    category={category}
+                    rank={data.zones.indexOf(decision) + 1}
+                    point={decision.point}
+                    name={decision.name}
+                    release={meta.release}
+                    buildingId={decision.buildingId}
+                    result={decision}
+                    weights={weights}
+                    onSave={() => saveForm(decision)}
+                    onCompare={() => addCompare(decision)}
+                    onClose={() => setDecisionId(null)}
+                  />
+                )}
+
                 <div className="rank-caption">
                   <label>
                     Sort{" "}
@@ -828,9 +859,7 @@ export default function Workspace({
                         }
                         onClick={() => select(r.point, r.name)}
                       >
-                        <span className="rank-index">
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
+                        <span className="rank-index">{i + 1}</span>
                         <span className="rank-content">
                           <strong>{r.name}</strong>
                           <small>

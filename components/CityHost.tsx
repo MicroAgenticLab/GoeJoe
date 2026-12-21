@@ -34,10 +34,7 @@ export default function CityHost(props: Props) {
       <USCityPicker
         label={active ? active.name + ", " + active.state : "Choose city"}
         onSelect={(id) =>
-          router.push(
-            workspaceLink(id, p, undefined, undefined, "city") +
-              "&view=buildings",
-          )
+          router.push(workspaceLink(id, p, undefined, undefined, "city"))
         }
       />
     );

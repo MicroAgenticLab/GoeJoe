@@ -1,5 +1,6 @@
 "use client";
 import ReportMap from "../ReportMap";
+import MapLegend from "../MapLegend";
 import BuildingView, { buildingHit } from "../BuildingView";
 import { useState, useEffect, useRef } from "react";
 import * as ml from "maplibre-gl";
@@ -346,8 +347,13 @@ export default function DiscoveryMap(props: Props) {
   return (
     <section className="dna-map" aria-label="Market discovery map">
       <div className="dna-canvas" ref={container} />
+      {!props.compact && <MapLegend study discovery />}
       {ready && !props.compact && (
         <BuildingView
+          overhead
+          opportunityFocus={
+            result?.buildings.find((b) => b.id === building)?.point
+          }
           map={view.current}
           city={city.id}
           category={category ?? "coffee_shop"}

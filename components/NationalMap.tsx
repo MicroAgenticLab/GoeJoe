@@ -1,4 +1,6 @@
 "use client";
+import RankMarkers from "./RankMarkers";
+import MapLegend from "./MapLegend";
 import ReportMap from "./ReportMap";
 import BuildingView from "./BuildingView";
 import { useRef, useEffect, useState } from "react";
@@ -15,6 +17,8 @@ type Props = {
   openBuildings: boolean;
   outline: MultiPolygon | null;
   areas: CityArea[];
+  names: string[];
+  selectionVersion: number;
   topAreas: number[];
   sites: (Anchor | null)[];
   category: number;
@@ -29,6 +33,8 @@ export default function NationalMap({
   outline,
   areas,
   topAreas,
+  names,
+  selectionVersion,
   sites,
   category,
   concept,
@@ -131,9 +137,16 @@ export default function NationalMap({
           paint: { "line-color": "#18724f", "line-width": 2 },
         });
       }
-      m.addSource("areas", { type: "geojson", data: collection() });
+      m.addSource("areas", {
+        type: "geojson",
+        data: collection(),
+        cluster: true,
+        clusterRadius: 38,
+        clusterMaxZoom: 12,
+      });
       m.addLayer({
         id: "area-points",
+        filter: ["!", ["has", "point_count"]],
         type: "circle",
         source: "areas",
         paint: {
@@ -163,25 +176,39 @@ export default function NationalMap({
         },
       });
       m.addLayer({
-        id: "area-rank",
-        type: "symbol",
+        id: "area-clusters",
+        type: "circle",
         source: "areas",
-        filter: [">", ["get", "rank"], 0],
-        layout: {
-          "symbol-placement": "point",
-          "symbol-height-offset": ["get", "roof"],
-          "text-field": ["to-string", ["get", "rank"]],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 12,
-          "text-allow-overlap": true,
-        },
+        filter: ["has", "point_count"],
         paint: {
-          "text-color": "#fff",
-          "text-halo-color": "#175b42",
-          "text-halo-width": 2,
+          "circle-radius": 14,
+          "circle-color": "#346273",
+          "circle-stroke-color": "white",
+          "circle-stroke-width": 1.5,
         },
       });
-      m.on("click", ["area-points", "area-rank"], (e) => {
+      m.addLayer({
+        id: "area-counts",
+        type: "symbol",
+        source: "areas",
+        filter: ["has", "point_count"],
+        layout: {
+          "text-field": ["to-string", ["get", "point_count_abbreviated"]],
+          "text-size": 11,
+          "text-font": ["Noto Sans Regular"],
+          "text-allow-overlap": true,
+        },
+        paint: { "text-color": "white" },
+      });
+      m.on("click", "area-clusters", async (e) => {
+        const f = e.features?.[0];
+        if (f?.geometry.type !== "Point") return;
+        const zoom = await (
+          m.getSource("areas") as ml.GeoJSONSource
+        ).getClusterExpansionZoom(f.properties.cluster_id);
+        m.easeTo({ center: f.geometry.coordinates as [number, number], zoom });
+      });
+      m.on("click", "area-points", (e) => {
         const index = e.features?.[0]?.properties.index;
         if (typeof index === "number") callback.current(index);
       });
@@ -207,22 +234,22 @@ export default function NationalMap({
       ml.GeoJSONSource | undefined;
     source?.setData(
       collection(
-        areas.map((a, i) => {
-          const rank = topAreas.indexOf(i) + 1;
-          const site = rank ? sites[i] : null;
-          return pt(site ? [site[0], site[1]] : [a[2], a[3]], {
-            index: i,
-            count: a[5 + category],
-            active: i === selected,
-            rank: site ? rank : 0,
-            roof: site?.[2] ?? 0,
-          });
-        }),
+        areas.flatMap((a, i) =>
+          topAreas.includes(i)
+            ? []
+            : [
+                pt([a[2], a[3]], {
+                  index: i,
+                  count: a[5 + category],
+                  active: i === selected,
+                }),
+              ],
+        ),
       ),
     );
   }, [ready, areas, category, selected, topAreas, sites]);
   useEffect(() => {
-    if (selected === null) return;
+    if (selected === null || topAreas.includes(selected)) return;
     const a = areas[selected];
     const site = sites[selected];
     if (a)
@@ -230,7 +257,7 @@ export default function NationalMap({
         center: site ? [site[0], site[1]] : [a[2], a[3]],
         zoom: Math.max(view.current.getZoom(), site ? 16 : 12),
       });
-  }, [areas, selected, sites]);
+  }, [areas, selected, sites, topAreas]);
   return (
     <div className="national-map">
       <div className="model-map-host">
@@ -239,10 +266,35 @@ export default function NationalMap({
           aria-label={"Map of " + city.name + ", " + city.state}
           style={{ height: error ? 0 : "clamp(260px,59vh,720px)" }}
         />
+        {ready && view.current && (
+          <RankMarkers
+            map={view.current}
+            pins={topAreas.map((index, rank) => ({
+              point: sites[index]
+                ? [sites[index]![0], sites[index]![1]]
+                : [areas[index][2], areas[index][3]],
+              roof: sites[index]?.[2],
+              name: names[rank],
+              selected: index === selected,
+            }))}
+            onSelect={(i) => onSelect(topAreas[i])}
+          />
+        )}
+        <MapLegend />
         {ready && (
           <BuildingView
             city={city.id}
             map={view.current}
+            selectionVersion={selectionVersion}
+            overhead={!openBuildings}
+            opportunityFocus={
+              selected !== null && topAreas.includes(selected)
+                ? [
+                    sites[selected]?.[0] ?? areas[selected][2],
+                    sites[selected]?.[1] ?? areas[selected][3],
+                  ]
+                : undefined
+            }
             cityCenter={streetCenter}
             category={concept}
             selectedId={selected === null ? undefined : sites[selected]?.[3]}
@@ -275,9 +327,7 @@ export default function NationalMap({
         </>
       )}
       <div className="city-map-footer">
-        <small>
-          Green · selected business type present　Gray · other businesses only
-        </small>
+        <small>Select a yellow rank to inspect an opportunity.</small>
         <button
           className="outline"
           onClick={() => {

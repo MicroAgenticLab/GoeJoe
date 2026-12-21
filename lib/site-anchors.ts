@@ -11,6 +11,7 @@ export type Anchor = [
 ];
 type Index = Record<string, Record<string, number>>;
 export type SiteAnchors = {
+  info: Record<string, BuildingEvidence>;
   anchors: Anchor[];
   municipal: Index;
   outskirts: Index;
@@ -30,4 +31,23 @@ export function siteAnchors(city: string) {
     cache.set(city, data);
   }
   return data;
+}
+
+export type BuildingEvidence = {
+  name: string | null;
+  address: string | null;
+  nearby: Record<string, [string | null, number][]>;
+};
+export function mapSites(city: string) {
+  const data = siteAnchors(city);
+  if (!data) return null;
+  const { info, municipal, outskirts, anchors } = data;
+  return {
+    municipal,
+    outskirts,
+    anchors,
+    names: Object.fromEntries(
+      Object.entries(info).map(([id, value]) => [id, value.name]),
+    ),
+  };
 }

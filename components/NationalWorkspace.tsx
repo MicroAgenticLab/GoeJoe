@@ -15,12 +15,14 @@ import {
 } from "lucide-react";
 import WorkspaceHeader, { useWorkspaceTheme } from "./WorkspaceHeader";
 import type { MultiPolygon } from "geojson";
-import type { SiteAnchors } from "@/lib/site-anchors";
+import OpportunityDecision from "./OpportunityDecision";
+import type { mapSites } from "@/lib/site-anchors";
 import type { CityArea } from "@/lib/city-areas";
 import { workspaceLink, type Preferences } from "@/lib/workspace-link";
 import { scopedAreas, type AreaScope } from "@/lib/area-scope";
-import { distance } from "@/lib/spatial";
+
 import { Dialog } from "./Dialog";
+import MarketCharts from "./MarketCharts";
 import NationalMap from "./NationalMap";
 import USCityPicker from "./USCityPicker";
 import type { USCity, countyMarket, cityMarket } from "@/lib/us-cities";
@@ -53,7 +55,7 @@ export default function NationalWorkspace({
   market: Market;
   discover: boolean;
   outline: MultiPolygon | null;
-  sites: SiteAnchors | null;
+  sites: ReturnType<typeof mapSites>;
   areas: CityArea[];
   fringe: CityArea[];
   detailed: boolean;
@@ -107,8 +109,11 @@ export default function NationalWorkspace({
     (a) => a[0] + "," + a[1] === params.get("cell"),
   );
   const selected = selectedIndex < 0 ? null : selectedIndex;
+  const [selectionVersion, setSelectionVersion] = useState(0);
   function select(index: number | null) {
+    setSelectionVersion((v) => v + 1);
     const a = index === null ? undefined : areas[index];
+    if (index !== null) setDrawer(true);
     changeView({ cell: a ? a[0] + "," + a[1] : null });
   }
   const scopeTotal = areas.reduce((n, a) => n + a[4], 0),
@@ -125,30 +130,14 @@ export default function NationalWorkspace({
     () =>
       areas
         .map((a, index) => {
-          const dx =
-              (a[2] - city.point[0]) *
-              Math.cos((city.point[1] * Math.PI) / 180),
-            dy = a[3] - city.point[1];
-          const direction = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
-            (Math.round((Math.atan2(dx, dy) * 4) / Math.PI) + 8) % 8
-          ];
-          const km = distance(city.point, [a[2], a[3]]);
           const expected = scopeTotal ? (a[4] * scopeCount) / scopeTotal : 0;
           return {
             index,
-            label:
-              km.toFixed(1) +
-              " km " +
-              direction +
-              " · " +
-              a[3].toFixed(3) +
-              ", " +
-              a[2].toFixed(3),
             gap: expected - a[category + 5],
           };
         })
         .sort((a, b) => b.gap - a.gap || a.index - b.index),
-    [areas, city, scopeTotal, scopeCount, category],
+    [areas, scopeTotal, scopeCount, category],
   );
   const areaSites = useMemo(
     () =>
@@ -178,6 +167,45 @@ export default function NationalWorkspace({
     () => rankedAreas.map((r) => r.index),
     [rankedAreas],
   );
+  const [streetNames, setStreetNames] = useState<Record<string, string>>({});
+  const keys = useMemo(
+    () =>
+      [...new Set([...topAreas, ...(selected === null ? [] : [selected])])]
+        .filter((i) => !sites?.names[areaSites[i]?.[3] ?? ""])
+        .map((i) => areas[i][2] + "," + areas[i][3])
+        .join(";"),
+    [topAreas, selected, areas, areaSites, sites],
+  );
+  useEffect(() => {
+    const ctl = new AbortController();
+    for (const key of keys.split(";").filter(Boolean)) {
+      fetch(
+        "/api/opportunity?" +
+          new URLSearchParams({
+            category: concept?.key ?? "coffee_shop",
+            point: key,
+          }),
+        { signal: ctl.signal },
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((v) => {
+          if (v?.name && !ctl.signal.aborted)
+            setStreetNames((old) => ({ ...old, [key]: v.name }));
+        })
+        .catch(() => {});
+    }
+    return () => ctl.abort();
+  }, [keys, concept?.key]);
+  function label(i: number) {
+    const a = areas[i],
+      site = areaSites[i];
+    return (
+      (site && sites?.names[site[3]]) ||
+      streetNames[a[2] + "," + a[3]] ||
+      (site?.[1] ?? a[3]).toFixed(4) + ", " + (site?.[0] ?? a[2]).toFixed(4)
+    );
+  }
+  const selectedRank = selected === null ? -1 : topAreas.indexOf(selected);
   const observed = area ? area[5 + category] : profile ? scopeCount : undefined;
   const total = area ? area[4] : scopeTotal;
   const validChange =
@@ -213,9 +241,7 @@ export default function NationalWorkspace({
       name: city.name + ", " + city.state,
       county: market.county?.name ?? "",
       total: market.county?.total ?? null,
-      scope: area
-        ? scopeName + " · " + area[3].toFixed(3) + ", " + area[2].toFixed(3)
-        : scopeName,
+      scope: area ? scopeName + " · " + label(selected!) : scopeName,
       mapped: profile ? total : undefined,
       business: concept?.key.replaceAll("_", " "),
       observed,
@@ -276,7 +302,7 @@ export default function NationalWorkspace({
               label={city.name + ", " + city.state}
               onSelect={(id) => {
                 if (id === city.id) setCitySelection((n) => n + 1);
-                router.push(page + "?city=" + id + "&view=buildings");
+                router.push(page + "?city=" + id);
               }}
             />
           </div>
@@ -400,7 +426,7 @@ export default function NationalWorkspace({
                   <option value="">{scopeName}</option>
                   {ranked.map((r) => (
                     <option key={r.index} value={r.index}>
-                      {r.label}
+                      {label(r.index)}
                     </option>
                   ))}
                 </select>
@@ -424,6 +450,8 @@ export default function NationalWorkspace({
               city={city}
               outline={outline}
               areas={areas}
+              selectionVersion={selectionVersion}
+              names={topAreas.map(label)}
               topAreas={topAreas}
               sites={areaSites}
               concept={concept?.key ?? "coffee_shop"}
@@ -451,6 +479,38 @@ export default function NationalWorkspace({
             </div>
             {drawer && (
               <div className="market-drawer-body">
+                {selected !== null &&
+                  selectedRank >= 0 &&
+                  concept &&
+                  area &&
+                  profile && (
+                    <OpportunityDecision
+                      key={
+                        city.id + ":" + category + ":" + selected + ":" + scope
+                      }
+                      city={city.id}
+                      category={concept.key}
+                      release={profile.release}
+                      rank={selectedRank + 1}
+                      name={label(selected)}
+                      point={[
+                        areaSites[selected]?.[0] ?? area[2],
+                        areaSites[selected]?.[1] ?? area[3],
+                      ]}
+                      buildingId={areaSites[selected]?.[3]}
+                      market={{
+                        observed: area[5 + category],
+                        expected: (area[4] * scopeCount) / scopeTotal,
+                        places: area[4],
+                        scopeCount,
+                        scopeTotal,
+                      }}
+                      onSave={() => add("saved")}
+                      onCompare={() => add("compare")}
+                      onClose={() => select(null)}
+                    />
+                  )}
+
                 {profile && (
                   <>
                     <small>
@@ -471,9 +531,7 @@ export default function NationalWorkspace({
                         >
                           <span className="rank-index">{i + 1}</span>
                           <span className="rank-content">
-                            <strong>
-                              {r.label.split(" · ")[0]} of city center
-                            </strong>
+                            <strong>{label(r.index)}</strong>
                             <small>
                               {areas[r.index][5 + category]} observed ·{" "}
                               {(areas[r.index][5 + category] + r.gap).toFixed(
@@ -494,55 +552,34 @@ export default function NationalWorkspace({
                     )}
                   </>
                 )}
-                {area && scopeTotal > 0 && (
-                  <p>
-                    The selected coverage area’s business mix would imply{" "}
-                    {((area[4] * scopeCount) / scopeTotal).toFixed(1)} in an
-                    area with this many places.
-                  </p>
-                )}
-                <details>
-                  <summary>How areas are compared</summary>
-                  <p>
-                    Areas are 0.025° grid cells. Counts use individual locations
-                    within the selected coverage. Numbers mark buildings with a
-                    mapped occupant in the selected business category or a
-                    related food-service use. Leasing availability and permits
-                    require confirmation. Unnumbered dots mark the average
-                    location of mapped places in its cell. Cities without
-                    building coverage show area rankings only. The list orders
-                    areas by the difference between expected and observed
-                    counts. Distances and compass directions use the city’s
-                    Census reference point. A count difference alone does not
-                    establish demand.
-                  </p>
-                </details>
-                <p>
-                  {areas.length.toLocaleString()} areas with mapped places in
-                  this selection. Outskirts extend 5 km (3.1 mi) beyond the
-                  mapped city boundary. Select a dot or choose an area to
-                  inspect its business mix.
-                </p>
-                <p>
-                  {city.stateName} · {city.kind}
-                </p>
                 {profile && (
                   <section className="city-market-profile">
-                    <h3>City market profile</h3>
-                    <p>
-                      {profile.total.toLocaleString()} mapped places inside the
-                      locality boundary · Overture {profile.release}
-                    </p>
-                    <details open={!discover}>
-                      <summary>Business counts</summary>
-                      <div className="city-counts">
-                        {profile.counts.map((c) => (
-                          <div key={c.key}>
-                            <span>{c.key.replaceAll("_", " ")}</span>
-                            <b>{c.count.toLocaleString()}</b>
-                          </div>
-                        ))}
-                      </div>
+                    <MarketCharts
+                      city={city.name}
+                      category={concept?.key ?? ""}
+                      counts={profile.counts}
+                      total={profile.total}
+                      release={profile.release}
+                      comparison={
+                        selected !== null && area && scopeTotal > 0
+                          ? {
+                              area: label(selected),
+                              scope: scopeName,
+                              observed: area[5 + category],
+                              expected: (area[4] * scopeCount) / scopeTotal,
+                            }
+                          : null
+                      }
+                    />
+                    <details>
+                      <summary>How areas are compared</summary>
+                      <p>
+                        {areas.length.toLocaleString()} grid cells contain
+                        mapped places in this selection. Each cell spans 0.025°.
+                        Outskirts extend 5 km beyond city limits. Unnumbered
+                        dots mark the average location of mapped places in each
+                        cell. Areas rank by expected minus observed businesses.
+                      </p>
                     </details>
                     {discover && (
                       <>
