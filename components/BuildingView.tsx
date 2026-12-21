@@ -291,14 +291,24 @@ export default function BuildingView(props: Props) {
         setThree(false);
       return;
     }
-    setThree(true);
+    // A shared cell can already be selected on mount. Preserve an explicit
+    // overhead preference on reload and tilt on the next user selection.
+    let tilt = true;
+    try {
+      if (props.selectionVersion === 0) {
+        tilt = localStorage.getItem("geojeo:building-mode") !== "2d";
+      } else {
+        localStorage.setItem("geojeo:building-mode", "3d");
+      }
+    } catch {}
+    setThree(tilt);
     setHit(null);
     setPicked("");
     map.easeTo({
       center: [focusX, focusY],
       zoom: 16,
-      pitch: 57,
-      bearing: -25,
+      pitch: tilt ? 57 : 0,
+      bearing: tilt ? -25 : 0,
       duration: 650,
     });
   }, [map, focusX, focusY, props.selectionVersion]);
