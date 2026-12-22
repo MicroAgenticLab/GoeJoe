@@ -99,6 +99,8 @@ header {
   border-bottom: 1px solid #203d41;
 }
 .brand {
+  color: inherit;
+  text-decoration: none;
   display: flex;
   align-items: center;
   font-size: 25px;

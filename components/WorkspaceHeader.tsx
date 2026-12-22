@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import type { Preferences } from "@/lib/workspace-link";
 import type { XY } from "@/lib/model";
 import { FlaskConical } from "lucide-react";
@@ -77,12 +78,12 @@ export default function WorkspaceHeader({
   return (
     <>
       <header className="workspace-header">
-        <div className="brand">
+        <Link className="brand" href="/" aria-label="GeoJeo home">
           <span className="brand-icon">
             <Layers3 size={23} strokeWidth={2.2} />
           </span>
           Geo<span>Jeo</span>
-        </div>
+        </Link>
         <nav aria-label="Primary">
           {destinations.map(({ key, label, short, icon: Icon }) => (
             <button

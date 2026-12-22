@@ -1,4 +1,4 @@
-# GeoJeo
+# <a href="https://geojeo.vercel.app/"><img src="app/icon.svg" width="32" height="32" alt=""> GeoJeo</a>
 
 GeoJeo is a business location intelligence application for entrepreneurs evaluating where to open a business in the United States. It combines mapped businesses, building footprints, and Census records to answer two questions: how a local market compares with its peers, and which sites merit a closer look.
 
