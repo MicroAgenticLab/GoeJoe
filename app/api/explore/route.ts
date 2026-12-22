@@ -1,3 +1,4 @@
+import { readInput, apiError } from "@/lib/api-request";
 import { z } from "zod";
 import { analyze, markers, search } from "@/lib/analysis";
 import { asset, dataset, metadata } from "@/lib/data";
@@ -13,20 +14,13 @@ const config = z.object({
     .array(z.object({ point: xy, name: z.string().max(180) }))
     .max(4)
     .default([]),
-  polygon: z.array(xy).max(80).default([]),
+  polygon: z.array(xy).max(80).refine((ring) => !ring.length || ring.length >= 3).default([]),
 });
 export const runtime = "nodejs";
 async function post(request: Request) {
   try {
-    const body = await request.text();
-    if (body.length > 12000)
-      return Response.json({ error: "Request too large" }, { status: 413 });
-    const checked = config.safeParse(JSON.parse(body));
-    if (!checked.success)
-      return Response.json(
-        { error: "Invalid analysis configuration" },
-        { status: 400 },
-      );
+    const checked = await readInput(request, config, "Invalid analysis configuration.");
+    if (checked.response) return checked.response;
     const { category, radius, weights, locations, polygon } = checked.data;
     if (locations.some((l) => !withinBounds(l.point, metadata().bounds)))
       return Response.json(
@@ -51,8 +45,9 @@ async function get(request: Request) {
       return Response.json(
         metadata().assets.administrative ? asset("administrative") : null,
       );
+    if ((p.get("search")?.length ?? 0) > 120) return apiError(400, "Search exceeds 120 characters.");
     if (p.has("search"))
-      return Response.json(search((p.get("search") ?? "").slice(0, 120)));
+      return Response.json(search(p.get("search") ?? ""));
     if (p.has("id")) {
       const place = dataset().places.find((i) => i.id === p.get("id"));
       return Response.json(place ?? null, { status: place ? 200 : 404 });
@@ -63,7 +58,7 @@ async function get(request: Request) {
         ? Response.json(markers(c.data), {
             headers: { "Cache-Control": "public, max-age=3600" },
           })
-        : Response.json(null, { status: 400 });
+        : apiError(400, "Unknown marker category.");
     }
     const taxonomy = asset("categories");
     return Response.json({

@@ -1,3 +1,4 @@
+import { apiError } from "@/lib/api-request";
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 import { siteAnchors } from "@/lib/site-anchors";
@@ -98,12 +99,12 @@ export async function GET(req: Request) {
     city = p.get("city") ?? "",
     category = p.get("category") ?? "";
   if (!Object.hasOwn(categories, category))
-    return Response.json(null, { status: 400 });
+    return apiError(400, "Unknown opportunity category.");
   const id = p.get("building");
   if (id) {
     const info = siteAnchors(city)?.info[id];
     if (!info || !Object.hasOwn(info, "nearby"))
-      return Response.json(null, { status: 404 });
+      return apiError(404, "Building context unavailable.");
     return Response.json({
       name: info.name,
       address: info.address,
@@ -116,15 +117,15 @@ export async function GET(req: Request) {
     pair.length !== 2 ||
     pair.some((v) => !v.trim() || !Number.isFinite(Number(v)))
   )
-    return Response.json(null, { status: 400 });
+    return apiError(400, "Expected a longitude,latitude pair.");
   const point = pair.map(Number) as XY;
   if (Math.abs(point[0]) >= 180 || Math.abs(point[1]) > 80)
-    return Response.json(null, { status: 400 });
+    return apiError(400, "Point is outside supported map bounds.");
   try {
     return Response.json(await nearbyContext(point, category), {
       headers: { "Cache-Control": "public, max-age=86400" },
     });
   } catch {
-    return Response.json({ name: null }, { status: 503 });
+    return Response.json({ name: null, error: "Map context unavailable." }, { status: 503 });
   }
 }

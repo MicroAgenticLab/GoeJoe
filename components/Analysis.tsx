@@ -7,9 +7,6 @@ import {
   Target,
   Route,
   Info,
-  ArrowUpRight,
-  Bookmark,
-  GitCompareArrows,
   MapPin,
 } from "lucide-react";
 import { type Result, type Payload, factors, pretty } from "@/lib/model";

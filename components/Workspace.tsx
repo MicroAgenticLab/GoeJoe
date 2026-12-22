@@ -11,7 +11,6 @@ import {
   type CSSProperties,
 } from "react";
 import {
-  Map as MapIcon,
   Compass,
   GitCompareArrows,
   Bookmark,
@@ -74,7 +73,6 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
-  Maximize2,
   Share2,
 } from "lucide-react";
 import { Summary, Details } from "./Analysis";

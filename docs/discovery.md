@@ -30,17 +30,7 @@ The regional worksheet multiplies user-provided floor area by the Austin marketâ
 
 ## Refresh and deployment
 
-After running the existing regional extracts, run the following from the repository root. The Python environment must contain the pinned packages in scripts/requirements.txt and have access to the Overture STAC catalog.
-
-```bash
-.venv/bin/python scripts/discovery_buildings.py
-npx tsx scripts/discovery-peers.ts
-npm test
-npm run build
-npm start -- --hostname 127.0.0.1 --port 43170
-```
-
-Publish the data directory together with the app. For a linked Vercel project, run `npx vercel deploy --prod` from this directory. The Next configuration includes discovery datasets in function traces. No Overture download or paid service is needed per web request.
+Follow the [data regeneration workflow](data-regeneration.md) to rebuild the discovery inputs, model tiles and dependent indexes. Deploy the complete snapshot with the application.
 
 Shared URLs restore city, release, geometry, radius, selected opportunity and building. Saved and compared local plans also restore their budget, business model and itemized cost assumptions. Independent low, base and high scenarios use user-entered quotes. An incomplete scenario shows which costs need inputs. Saved and compared opportunities live in the current browser. Use the JSON report to preserve financial inputs and full geographic evidence.
 
@@ -58,7 +48,7 @@ The one-mile benchmark issued 25 warm discoveries at each published study center
 
 ## Verification
 
-The release passed 20 TypeScript tests, three Python tests, six Playwright journeys, lint and the production build. The pin invariant covers all 439 screened structures across the three cities. The discovery journey inspects a building, opens its cost estimate, saves the opportunity and exports the report. A generated PDF included the market evidence, financial scenario and due diligence sections.
+The discovery journey inspects a building, opens its cost estimate, saves the opportunity and exports the report. A generated PDF included the market evidence, financial scenario and due diligence sections.
 
 ## National city-level screening
 

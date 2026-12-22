@@ -1,3 +1,4 @@
+import { readInput } from "@/lib/api-request";
 import { z } from "zod";
 import { withCity, availableCities } from "@/lib/region";
 import { radii, xy } from "@/lib/model";
@@ -5,18 +6,14 @@ import { withinBounds } from "@/lib/spatial";
 import { discover } from "@/lib/discovery/market";
 export const runtime = "nodejs";
 const requestSchema = z.object({
-  city: z.string(),
+  city: z.string().min(1).max(100),
   point: xy,
   radius: z.number().refine((r) => radii.some((v) => v === r)),
   polygon: z.array(xy).min(3).max(64).optional(),
 });
 export async function POST(request: Request) {
-  const input = requestSchema.safeParse(await request.json().catch(() => null));
-  if (!input.success)
-    return Response.json(
-      { error: "Choose a valid study area." },
-      { status: 400 },
-    );
+  const input = await readInput(request, requestSchema, "Choose a valid study area.");
+  if (input.response) return input.response;
   const { city, ...area } = input.data;
   const region = availableCities().find((c) => c.id === city);
   if (!region)

@@ -23,6 +23,7 @@ import { scopedAreas, type AreaScope } from "@/lib/area-scope";
 
 import { Dialog } from "./Dialog";
 import MarketCharts, { Bars, ComparisonBars } from "./MarketCharts";
+import CountyComparison from "./CountyComparison";
 import NationalMap from "./NationalMap";
 import USCityPicker from "./USCityPicker";
 import type { USCity, countyMarket, cityMarket } from "@/lib/us-cities";
@@ -656,44 +657,7 @@ export default function NationalWorkspace({
                     Gazetteer entry.
                   </p>
                 )}
-                <section className="county-comparison">
-                  <h3>County market comparison</h3>
-                  <small>
-                    {market.county?.name ?? "County unassigned"} · 2023 County
-                    Business Patterns
-                  </small>
-                  <div className="county-total">
-                    <strong>
-                      {market.county?.total?.toLocaleString() ?? "Unreported"}
-                    </strong>{" "}
-                    employer establishments
-                  </div>
-                  {market.industries.map((i) => (
-                    <figure
-                      className="evidence-chart"
-                      aria-label={i.name}
-                      key={i.name}
-                    >
-                      <figcaption>{i.name}</figcaption>
-                      <ComparisonBars
-                        localLabel="Local"
-                        observed={i.observed}
-                        expected={i.expected}
-                        maximum={Math.max(
-                          0,
-                          ...market.industries.flatMap((group) => [
-                            group.observed ?? 0,
-                            group.expected ?? 0,
-                          ]),
-                        )}
-                      />
-                      <small>{i.peers} comparable counties</small>
-                    </figure>
-                  ))}
-                  {!market.industries.length && (
-                    <p>Industry comparison unavailable for this county.</p>
-                  )}
-                </section>
+                <CountyComparison market={market} />
                 <details>
                   <summary>Coverage and sources</summary>
                   <p>

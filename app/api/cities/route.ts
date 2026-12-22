@@ -1,3 +1,4 @@
+import { readInput, apiError } from "@/lib/api-request";
 import {
   searchCities,
   detectCity,
@@ -15,17 +16,15 @@ export function GET(req: Request) {
         })
       : Response.json(null, { status: 404 });
   }
-  return Response.json(
-    searchCities(
-      (q.get("q") ?? "").slice(0, 100),
-      Math.max(0, parseInt(q.get("offset") ?? "0", 10) || 0),
-    ),
-  );
+  const query = q.get("q") ?? "";
+  const offset = q.get("offset") ?? "0";
+  if (query.length > 100 || !/^\d+$/.test(offset) || !Number.isSafeInteger(Number(offset)))
+    return apiError(400, "Expected a search of up to 100 characters and a nonnegative integer offset.");
+  return Response.json(searchCities(query, Number(offset)));
 }
 export async function POST(req: Request) {
-  const p = xy.safeParse(await req.json().catch(() => null));
-  if (!p.success)
-    return Response.json({ error: "Invalid coordinates" }, { status: 400 });
+  const p = await readInput(req, xy, "Invalid coordinates.");
+  if (p.response) return p.response;
   return Response.json(detectCity(p.data), {
     headers: { "Cache-Control": "no-store" },
   });

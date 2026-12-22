@@ -122,9 +122,11 @@ it("validates actionable links, spreadsheet cells and saved settings", () => {
     weights: defaults,
     release: "test",
   };
+  map.set("geointel:saved:v1", JSON.stringify([item]));
+  expect(readSaved()).toEqual([item]);
   writeSaved([item]);
   expect(readSaved()).toEqual([item]);
-  map.set("geointel:saved:v1", "{}");
+  map.set("geojeo:saved:v1", "{}");
   expect(readSaved).toThrow();
   vi.unstubAllGlobals();
 });

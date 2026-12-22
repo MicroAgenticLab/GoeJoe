@@ -13,7 +13,7 @@ Contains contributions from OpenStreetMap, available under the Open Database
 License. https://www.openstreetmap.org/copyright
 The regional geographic layers are derived from Overture Buildings, Base,
 Divisions and Transportation. The bundled extracts and H3 infrastructure
-aggregates are available in /data/ with names listed in /data/manifest.json.
+aggregates are available in /data/, /data/round-rock/ and /data/georgetown/. Each directory has its own manifest.json.
 
 Address points: United States Department of Transportation, National Address
 Database, via Overture Maps. Supplemental neighborhood planning areas:
@@ -24,4 +24,5 @@ OpenFreeMap. Inter is bundled via Fontsource under the SIL Open Font License.
 
 Nationwide city search, geographic outlines and county employer establishment counts:
 U.S. Census Bureau, 2025 Gazetteer, 2024 Cartographic Boundary Files, 2023 County Business Patterns.
-The national street map uses OpenStreetMap contributor data and tile attribution.
+National street maps and contextual POIs use OpenFreeMap tiles with OpenMapTiles and OpenStreetMap contributor attribution.
+https://openfreemap.org/  https://openmaptiles.org/

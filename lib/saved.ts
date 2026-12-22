@@ -15,13 +15,13 @@ const schema = z.array(
   }),
 );
 export function readSaved(): Saved[] {
-  const raw = localStorage.getItem("geointel:saved:v1");
+  const raw = localStorage.getItem("geojeo:saved:v1") ?? localStorage.getItem("geointel:saved:v1");
   if (!raw) return [];
   return schema.parse(JSON.parse(raw));
 }
 export function writeSaved(items: Saved[]) {
   localStorage.setItem(
-    "geointel:saved:v1",
+    "geojeo:saved:v1",
     JSON.stringify(schema.parse(items)),
   );
 }

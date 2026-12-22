@@ -40,7 +40,7 @@ export function useWorkspaceTheme() {
   const [dark, setDark] = useState(false);
   useEffect(() => {
     try {
-      setDark(localStorage.getItem("geointel:theme") === "dark");
+      setDark((localStorage.getItem("geojeo:theme") ?? localStorage.getItem("geointel:theme")) === "dark");
     } catch {}
   }, []);
   useEffect(() => {
@@ -49,7 +49,7 @@ export function useWorkspaceTheme() {
   function toggleTheme() {
     setDark(!dark);
     try {
-      localStorage.setItem("geointel:theme", dark ? "light" : "dark");
+      localStorage.setItem("geojeo:theme", dark ? "light" : "dark");
     } catch {}
   }
   return { dark, toggleTheme };
