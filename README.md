@@ -4,6 +4,8 @@ GeoJeo helps entrepreneurs shortlist U.S. markets and potential business sites. 
 
 [Live demo](https://geojeo.vercel.app/) · [Reviewer walkthrough and expected results](docs/reviewer-guide.md)
 
+Powered by [GracePoint Solutions](https://www.gracepointsolutions.io/).
+
 ## Quick start
 
 Use **Node.js 24** and **npm**. The repository includes the analytical datasets. Running the app requires no database, API key, or Python environment. Nationwide street maps and some building tiles load from external map services.

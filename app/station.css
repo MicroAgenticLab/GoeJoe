@@ -9,6 +9,17 @@
   min-height: 52px;
   padding: 0 18px;
 }
+.workspace-credit {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+.workspace-credit a {
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  text-underline-offset: 2px;
+}
 .station main {
   padding: 0 16px 14px;
   max-width: none;

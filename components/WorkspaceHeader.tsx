@@ -110,10 +110,15 @@ export default function WorkspaceHeader({
           </button>
         </nav>
         <div className="head-right">
-          <span className="system">
-            <i />
-            {city} workspace
-          </span>
+          <div className="workspace-credit">
+            <span className="system">
+              <i />
+              {city} workspace
+            </span>
+            <a href="https://www.gracepointsolutions.io/" target="_blank" rel="noopener noreferrer">
+              Powered by GracePoint Solutions
+            </a>
+          </div>
           <button
             className="theme"
             aria-label="Toggle theme"
